@@ -1,0 +1,14 @@
+{
+  "name": "hyperodds-rewards-contracts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test test/custody.test.ts",
+    "check:custody": "bun scripts/custody.ts",
+    "build": "bash build.sh"
+  },
+  "dependencies": {
+    "viem": "2.57.5",
+    "zod": "4.6.7"
+  }
+}

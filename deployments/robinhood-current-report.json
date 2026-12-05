@@ -21,9 +21,7 @@
     "threshold": "2",
     "guard": "0x0000000000000000000000000000000000000000",
     "fallback": "0xfd0732dc9e303f09fcef3a7388ad10a83459ec99",
-    "modules": [
-      "0xaa46724893dedd72658219405185fb0fc91e091c"
-    ],
+    "modules": ["0xaa46724893dedd72658219405185fb0fc91e091c"],
     "balanceWei": "1013621107684009439"
   },
   "balances": {
