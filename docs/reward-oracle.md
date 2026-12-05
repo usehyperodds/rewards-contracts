@@ -40,6 +40,6 @@ The current calculator handles item 5's arithmetic from supplied inputs and buil
 
 ## Activation requirements
 
-CRE production deployment requires [organization approval](https://docs.chain.link/cre/guides/operations/deploy-access). The official CLI is authenticated, but reports deployment access is not enabled. Local development can continue without it. No access request has been submitted on the user's behalf.
+CRE production deployment requires [organization approval](https://docs.chain.link/cre/guides/operations/deploy-access). The official CLI is authenticated, but reports deployment access is not enabled. The CLI has reported submission of an access request; this is not approval. Local development can continue while access is pending.
 
 Before the irreversible Safe lock: obtain deployment access and enabled-chain configuration, finish independent input collection, publish the fixed workflow build and policy, deploy and verify the service adapters, exercise real provider delivery, rehearse the complete migration on a fork and review the contracts and workflow independently. Publish the final addresses and lock transaction before announcing that rewards are locked.
