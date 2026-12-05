@@ -1,0 +1,114 @@
+{
+  "chainId": 4663,
+  "block": {
+    "number": "131007417",
+    "hash": "0xcb0a4cd75e53832ba315f0fda897385e341ea99838f977c088914c2739b902ed",
+    "timestamp": "1796511078"
+  },
+  "custody": "owner_controlled",
+  "allocation": "not_verified",
+  "holderOnly": false,
+  "scope": "Checks deployment and current fee routing against the supplied manifest. Does not authenticate reward eligibility, settlement, or the safety of the expected bytecode.",
+  "safe": {
+    "address": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f",
+    "singleton": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762",
+    "version": "1.4.1",
+    "owners": [
+      "0x22b58ced579566dc45f235f24af482b0a4c980de",
+      "0xd2d1af3508d9d616d0ca2dfd3667ae72dd61af02",
+      "0xfaf9fe7d8f91dd19307ca744bf383f11590ec119"
+    ],
+    "threshold": "2",
+    "guard": "0x0000000000000000000000000000000000000000",
+    "fallback": "0xfd0732dc9e303f09fcef3a7388ad10a83459ec99",
+    "modules": [
+      "0xaa46724893dedd72658219405185fb0fc91e091c"
+    ],
+    "balanceWei": "1013621107684009439"
+  },
+  "balances": {
+    "splitterWei": "0",
+    "vaultWei": null
+  },
+  "settlement": null,
+  "checks": [
+    {
+      "name": "hook.recipient",
+      "matches": true,
+      "expected": "0xd0a74e4e96797aa0174194d60e921937480ecab3",
+      "actual": "0xd0a74e4e96797aa0174194d60e921937480ecab3"
+    },
+    {
+      "name": "hook.token",
+      "matches": true,
+      "expected": "0x91f1072a6c114753bab48432f064074e6f460000",
+      "actual": "0x91f1072a6c114753bab48432f064074e6f460000"
+    },
+    {
+      "name": "lock.manifest",
+      "matches": false,
+      "expected": "complete",
+      "actual": null
+    },
+    {
+      "name": "safe.owners",
+      "matches": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "name": "safe.runtime",
+      "matches": true,
+      "expected": "0xd7d408ebcd99b2b70be43e20253d6d92a8ea8fab29bd3be7f55b10032331fb4c",
+      "actual": "0xd7d408ebcd99b2b70be43e20253d6d92a8ea8fab29bd3be7f55b10032331fb4c"
+    },
+    {
+      "name": "safe.singleton",
+      "matches": true,
+      "expected": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762",
+      "actual": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762"
+    },
+    {
+      "name": "safe.singleton.runtime",
+      "matches": true,
+      "expected": "0xb1f926978a0f44a2c0ec8fe822418ae969bd8c3f18d61e5103100339894f81ff",
+      "actual": "0xb1f926978a0f44a2c0ec8fe822418ae969bd8c3f18d61e5103100339894f81ff"
+    },
+    {
+      "name": "safe.version",
+      "matches": true,
+      "expected": "1.4.1",
+      "actual": "1.4.1"
+    },
+    {
+      "name": "splitter.feeWallet",
+      "matches": true,
+      "expected": "0xc850b32cabcb375815cdbf8a9ee8ecf31ba98ddb",
+      "actual": "0xc850b32cabcb375815cdbf8a9ee8ecf31ba98ddb"
+    },
+    {
+      "name": "splitter.hook",
+      "matches": true,
+      "expected": "0xba7401628167fbcd8f9db9f6ad2dda72ab41eacc",
+      "actual": "0xba7401628167fbcd8f9db9f6ad2dda72ab41eacc"
+    },
+    {
+      "name": "splitter.runtime",
+      "matches": true,
+      "expected": "0x25e5f52b927d97822d86e07aca68b0d4f3d691a2d4def228d20661036787ef43",
+      "actual": "0x25e5f52b927d97822d86e07aca68b0d4f3d691a2d4def228d20661036787ef43"
+    },
+    {
+      "name": "splitter.safe",
+      "matches": true,
+      "expected": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f",
+      "actual": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f"
+    },
+    {
+      "name": "splitter.token",
+      "matches": true,
+      "expected": "0x91f1072a6c114753bab48432f064074e6f460000",
+      "actual": "0x91f1072a6c114753bab48432f064074e6f460000"
+    }
+  ]
+}

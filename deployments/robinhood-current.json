@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "chainId": 4663,
+  "safe": {
+    "address": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f",
+    "codeHash": "0xd7d408ebcd99b2b70be43e20253d6d92a8ea8fab29bd3be7f55b10032331fb4c",
+    "singleton": {
+      "address": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762",
+      "codeHash": "0xb1f926978a0f44a2c0ec8fe822418ae969bd8c3f18d61e5103100339894f81ff"
+    }
+  },
+  "splitter": {
+    "address": "0xd0a74e4e96797aa0174194d60e921937480ecab3",
+    "codeHash": "0x25e5f52b927d97822d86e07aca68b0d4f3d691a2d4def228d20661036787ef43",
+    "hook": "0xba7401628167fbcd8f9db9f6ad2dda72ab41eacc",
+    "token": "0x91f1072a6c114753bab48432f064074e6f460000",
+    "feeWallet": "0xc850b32cabcb375815cdbf8a9ee8ecf31ba98ddb",
+    "poolId": "0xb79755cb5cef164013972d594563090186494b47319a0d2d266b357d8eab45db"
+  },
+  "lock": null
+}
