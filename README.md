@@ -4,9 +4,9 @@ Public source, tests and read-only verification tools for holder rewards on Base
 
 **Six production contracts are deployed and source-verified. The reward lock is not activated.** Current reward ETH remains in the owner-controlled Safe. The service code and settlement monitor are deployed, but new input publishing is on hold while complete trading execution evidence is verified. CRE is not part of this deployment.
 
-[Deployment addresses, transactions and bytecode evidence](deployments/mainnet-uma-2026-12-06.json) · [Verified vault source](https://repo.sourcify.dev/4663/0xa274669dc2e94391976559233fF2810CaE2C8545).
+[Deployment addresses, transactions and bytecode evidence](deployments/mainnet-uma-2026-12-06.json) · [Verified vault source](https://repo.sourcify.dev/4663/0x76F831c33759508f5E703e3e5658C941eA332A85).
 
-The [dated runtime checks](deployments/runtime-readiness-2026-12-06.json) record earlier input-worker and monitor operation; they do not establish current publishing or source readiness. The deployed rules require complete daily builder-fill exports. Archive validation found that available daily CSVs can omit later fills. The [candidate version 2 rules](deployments/reward-rules-v2.md) and [reproducible node archive example](builder-sources/2026-11-30/README.md) address this source problem while preserving the financial policy. They are not active until a new relay commits their exact hash and the remaining activation checks pass.
+The new relay commits the exact [version 2 rules](deployments/reward-rules-v2.md), using complete official node-fill archives while preserving the financial policy. The [reproducible archive example](builder-sources/2026-11-30/README.md) and [immutable raw release](https://github.com/usehyperodds/rewards-contracts/releases/tag/builder-archive-validation-2026-11-30) expose the bytes and verifier publicly. The prior [CSV-rules deployment](deployments/mainnet-uma-2026-12-06-csv-retired.json) is retired before activation. Its [dated runtime checks](deployments/runtime-readiness-2026-12-06.json) are historical observations; application migration to the new domain and release of the publishing hold remain separate steps.
 
 The [isolated mainnet test assertion](smoke-tests/2026-12-06/mainnet-assertion.json) is submitted. Its 48-hour UMA challenge window expires on **2026-12-08 at 02:05:55 UTC**. The test allocates zero rewards and uses separate contracts. [Pinned chain observations](smoke-tests/2026-12-06/mainnet-verification.json) confirm the pending assertion, separate challenge reserve, funded input publisher and unchanged production Safe. UMA finalization and Chainlink CCIP delivery remain pending.
 
@@ -48,7 +48,7 @@ The CRE contracts are transport prototypes, not a deployed workflow or proof of 
 
 The contracts have implementation tests and internal review, not an independent security audit. Production activation requires the completed input and settlement system, verified deployed contracts, provider delivery testing, a complete migration rehearsal and independent review. There is no admin recovery route after a correctly installed permanent lock.
 
-The candidate [version 1 dispute rules](deployments/reward-rules-v1.md) preserve the published calculation and explicitly distinguish unavailable evidence from zero activity. Their exact hash must be pinned in any deployed relay.
+The deployed relay pins [version 2 dispute rules](deployments/reward-rules-v2.md) at SHA-256 `0xafd569a548f91327355f23b96cae4cc8e21ddf013eef5c14527883eb4c134ace`. The [version 1 rules](deployments/reward-rules-v1.md) remain available for the retired deployment history.
 
 ## Reproduce
 

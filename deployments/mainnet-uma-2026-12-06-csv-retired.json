@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-06T01:45:45.654Z",
+  "status": "contracts_deployed_lock_not_activated",
+  "rewardLockActive": false,
+  "productionInputPipelineActive": false,
+  "productionSafeTouched": false,
+  "planHash": "0x6f7441ddf6d96af8b6e151c047f87e274d1b7d6234c96e66c6fa4568afc77d1c",
+  "compiler": "0.8.36+commit.8a079791",
+  "compilerInputSha256": "0xa08306e9428932f690fd02e5a0f111835a38d4efd70f3a911c774cdae8a7ff64",
+  "policyHash": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad",
+  "rules": {
+    "uri": "https://raw.githubusercontent.com/usehyperodds/rewards-contracts/1660cf86ceada62d2c96f69f55f539fd76586c0d/deployments/reward-rules-v1.md",
+    "sha256": "0x893b0f34468fa866c086b4d0feefcaff71d772b686bc34ca3512355615cdc6a6",
+    "bytes": 13349
+  },
+  "publisher": "0x4bd127f1d6aa2f146ed8ef2436ff0c26dbd26d95",
+  "firstWeek": "2026-12-07",
+  "firstWeekUnixSeconds": "1796601600",
+  "services": {
+    "baseChainId": 8453,
+    "robinhoodChainId": 4663,
+    "baseSelector": "15971525489660198786",
+    "robinhoodSelector": "6180753054346818345",
+    "oracle": "0x2abf1bd76655de80edb3086114315eec75af500c",
+    "currency": "0x4200000000000000000000000000000000000006",
+    "baseRouter": "0x881e3a65b4d4a04dd529061dd0071cf975f58bcd",
+    "robinhoodRouter": "0x06fc836cf9839b1cd891c440a0a45242da6ae1c9",
+    "identifier": "ASSERT_TRUTH2",
+    "liveness": 172800,
+    "gasLimit": 200000
+  },
+  "minimumBondWei": "110000000000000000",
+  "chains": [
+    {
+      "chainId": 8453,
+      "checkpoint": {
+        "number": "66655832",
+        "hash": "0x85aed2af2eaeda962f92fe6bf613a265977933b0bd9e043dcd639b3bb23eb4bc",
+        "timestamp": "1796521542",
+        "finality": "recent_canonical_observation"
+      },
+      "contracts": [
+        {
+          "id": "base.inputLog",
+          "contract": "RewardInputLog",
+          "address": "0x2254572AB235C96934a81c2b3C0Ebc7062931cEb",
+          "transactionHash": "0x3d3c53a55dc711c64ddd3e7e6bbdcbfe53f23c8ad540c37e758b903cf6a13752",
+          "blockNumber": "66654617",
+          "blockHash": "0x5c163658272405d6951c378180c5268360a1c7203794735c3380b056f2ed9755",
+          "nonce": "2",
+          "valueWei": "0",
+          "initCodeKeccak256": "0xcc16fae530fa4e6cbe9fdaa26c747b08192dfaafea09746a82ddf79d8796b2d9",
+          "runtimeCodeHash": "0xbf3d1b81db005d41edc3c8eb37b0d8f69d89a5e6270a2e60f4ed66ee03cd8763",
+          "gasPaidWei": "5650867820050",
+          "sourceVerification": {
+            "url": "https://repo.sourcify.dev/8453/0x2254572AB235C96934a81c2b3C0Ebc7062931cEb",
+            "creationMatch": "match",
+            "runtimeMatch": "match"
+          },
+          "explorer": "https://basescan.org/address/0x2254572AB235C96934a81c2b3C0Ebc7062931cEb"
+        },
+        {
+          "id": "base.relay",
+          "contract": "OptimisticRewardRelay",
+          "address": "0xB99F1ee0b1Cf65A763619F1af6d78953307eab06",
+          "transactionHash": "0x715835606f09bdd651ba56da27be9caf21bd6ce0a5b3ee410576d732d6ceb376",
+          "blockNumber": "66654792",
+          "blockHash": "0x8cb601c7e9bdaf2776040d70163d89f551e82d360b5f9f82350efe0cb675021e",
+          "nonce": "3",
+          "valueWei": "0",
+          "initCodeKeccak256": "0x08eb700c224f8d0ffdf18ce27a5ae6972b18a87dbd2b36765a4a58f4fe583f04",
+          "runtimeCodeHash": "0x8723cf50f986f57152bdcaca3c10df5bde8b39bde0ff1c68adf1e4e462e8608b",
+          "gasPaidWei": "21194810077907",
+          "sourceVerification": {
+            "url": "https://repo.sourcify.dev/8453/0xB99F1ee0b1Cf65A763619F1af6d78953307eab06",
+            "creationMatch": "match",
+            "runtimeMatch": "match"
+          },
+          "explorer": "https://basescan.org/address/0xB99F1ee0b1Cf65A763619F1af6d78953307eab06"
+        }
+      ]
+    },
+    {
+      "chainId": 4663,
+      "checkpoint": {
+        "number": "131101191",
+        "hash": "0xd5cd2b4415b3494f851899e71d7187814ee0c506b371683d63419b20fe2de156",
+        "timestamp": "1796521529",
+        "finality": "recent_canonical_observation"
+      },
+      "contracts": [
+        {
+          "id": "robinhood.verifier",
+          "contract": "CcipRewardVerifier",
+          "address": "0x8B83322f8e73DFc4Ecaa3b612aEe23C0E30e17e1",
+          "transactionHash": "0xdf93f8700740c202ed38ed4de04aa153f32fe625f739b05a12041264f000fa44",
+          "blockNumber": "131100007",
+          "blockHash": "0xade2404041949ab6630af7402633a0a6aa929db033e1bb735639ce12252f2096",
+          "nonce": "7",
+          "valueWei": "0",
+          "initCodeKeccak256": "0x02d43ffd0d86712cbb1b606f5ddfdcd4bed5255b820eb888d32e0122006bcedf",
+          "runtimeCodeHash": "0xf6fb52e96ca0c6fa48e5180ae28b2a68289ce006d2538544eeed60edc1482718",
+          "gasPaidWei": "14518365408000",
+          "sourceVerification": {
+            "url": "https://repo.sourcify.dev/4663/0x8B83322f8e73DFc4Ecaa3b612aEe23C0E30e17e1",
+            "creationMatch": "match",
+            "runtimeMatch": "match"
+          },
+          "explorer": "https://robinhoodchain.blockscout.com/address/0x8B83322f8e73DFc4Ecaa3b612aEe23C0E30e17e1"
+        },
+        {
+          "id": "robinhood.vault",
+          "contract": "RewardsVault",
+          "address": "0xa274669dc2e94391976559233fF2810CaE2C8545",
+          "transactionHash": "0xe0eb1c641c0bf6749681ebd4e377031a3283d29200ae8f668bf7f4b650d7af7d",
+          "blockNumber": "131100028",
+          "blockHash": "0x575b852978cdcf5fa821a5dd81ab6064768bee07f80d46a36c74f8baf7e00613",
+          "nonce": "8",
+          "valueWei": "0",
+          "initCodeKeccak256": "0x35c82078a0db3773ad2852b102379f1f5d1a252885b0ce65c7db648d2f7e84ff",
+          "runtimeCodeHash": "0x459ae13451b1052578afe0f87b2e18e10ddce49ac9f2dc46699292ff8fa7eca6",
+          "gasPaidWei": "17635134736000",
+          "sourceVerification": {
+            "url": "https://repo.sourcify.dev/4663/0xa274669dc2e94391976559233fF2810CaE2C8545",
+            "creationMatch": "match",
+            "runtimeMatch": "match"
+          },
+          "explorer": "https://robinhoodchain.blockscout.com/address/0xa274669dc2e94391976559233fF2810CaE2C8545"
+        },
+        {
+          "id": "robinhood.guard",
+          "contract": "RewardsGuard",
+          "address": "0x27A1a84B0de29D3f8F7080230b02be20f8E56d81",
+          "transactionHash": "0xc02c90655bc77e24d3f3a7635bd34f4f95d8943fcf91f39bb0eb80d78276a8fe",
+          "blockNumber": "131100050",
+          "blockHash": "0x1bddb9c3bc29e6b430d6f0ee90f0bb1445a4534619d2068daa6cafd235dedd8a",
+          "nonce": "9",
+          "valueWei": "0",
+          "initCodeKeccak256": "0x713318f4f803120bc918e0b5de67e4fe095a81add24dbc7fbc2c178a2e7d652c",
+          "runtimeCodeHash": "0xba7a52d1aa8cd1cd1b6f8de1d0c9942dee55c1b72965aedbb9063d7129d99310",
+          "gasPaidWei": "4317440000000",
+          "sourceVerification": {
+            "url": "https://repo.sourcify.dev/4663/0x27A1a84B0de29D3f8F7080230b02be20f8E56d81",
+            "creationMatch": "match",
+            "runtimeMatch": "match"
+          },
+          "explorer": "https://robinhoodchain.blockscout.com/address/0x27A1a84B0de29D3f8F7080230b02be20f8E56d81"
+        },
+        {
+          "id": "robinhood.forwarder",
+          "contract": "RewardsForwarder",
+          "address": "0x5b1c6e8E15Df0751380913e349BCE713C0d80b41",
+          "transactionHash": "0x39a1c004401730e4b984b4ff0f5a6cc73c858e5b197ee7f007598434593074bb",
+          "blockNumber": "131100439",
+          "blockHash": "0x9177109af47653315b561ad5aeeeceeb2db05055724ea22374a6063cbfbdcfb9",
+          "nonce": "10",
+          "valueWei": "0",
+          "initCodeKeccak256": "0xb35d710cf0315afc0cd05140675dd0472546c388bcb1583397dd672a61cc14c3",
+          "runtimeCodeHash": "0xf6c5beddab63cab36f3bce1d98f9adc6da34c93f38c3666a94f4e83ce23efcc7",
+          "gasPaidWei": "4050500256000",
+          "sourceVerification": {
+            "url": "https://repo.sourcify.dev/4663/0x5b1c6e8E15Df0751380913e349BCE713C0d80b41",
+            "creationMatch": "match",
+            "runtimeMatch": "match"
+          },
+          "explorer": "https://robinhoodchain.blockscout.com/address/0x5b1c6e8E15Df0751380913e349BCE713C0d80b41"
+        }
+      ]
+    }
+  ],
+  "remaining": [
+    "Deploy and verify the production input pipeline and operating monitor.",
+    "Complete the isolated live UMA-to-CCIP zero-allocation probe, including its 48-hour challenge window.",
+    "Finish legacy and opening-reserve reconciliation and exact Safe migration review.",
+    "Execute and independently verify the permanent Safe lock before describing reward ETH as locked."
+  ],
+  "trust": [
+    "Undisputed UMA assertions are accepted automatically; active source review and funded challenges remain necessary.",
+    "Challenge collateral must match the proposal bond, which can exceed the 0.11 WETH floor.",
+    "The application publisher can censor inputs or halt settlement; UMA, external sources and CCIP remain trust dependencies.",
+    "Source verification and tests are not an independent security audit."
+  ]
+}

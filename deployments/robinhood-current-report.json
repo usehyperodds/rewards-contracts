@@ -1,15 +1,15 @@
 {
   "chainId": 4663,
   "block": {
-    "number": "131067986",
-    "hash": "0x4f7a04d7dde2ed5ccf92dc15cfda65f654a8f0eec8b9285a4d4071ba1eea3a82",
-    "timestamp": "1796517836"
+    "number": "131381862",
+    "hash": "0x1fd19ae3c18380887f93205fab47f05cb931e6c4f9f868db91972396a34b5a37",
+    "timestamp": "1796553187"
   },
   "custody": "owner_controlled",
   "allocation": "not_verified",
   "safeHistory": "not_verified",
   "holderOnly": false,
-  "scope": "Checks release bytecode, current settings, listed modules and fee routing. Does not reconstruct prior Safe delegatecalls or storage history; unlisted enabled module entries are not ruled out. When configured, validators remain trusted for eligibility and amounts; operator independence and input authenticity are not established.",
+  "scope": "Checks release bytecode, current settings, listed modules and fee routing. Does not reconstruct prior Safe delegatecalls or storage history; unlisted enabled module entries are not ruled out. When configured, validators remain trusted for eligibility and amounts; operator independence and input authenticity are not established. UMA settlements require honest challengers and available evidence during the 48-hour window; UMA governance, CCIP provider configuration and publisher availability remain trusted. Code matching does not authenticate source data or prove challenge coverage.",
   "safe": {
     "address": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f",
     "singleton": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762",
@@ -27,10 +27,75 @@
   },
   "balances": {
     "splitterWei": "0",
-    "vaultWei": null
+    "vaultWei": "0"
   },
-  "settlement": null,
+  "settlement": {
+    "verifier": "0x4468c28a5d4175951fd3fc0aa6c7d27eb9830e81",
+    "verifierCodeHash": "0xcdcd1a08862995cfa63e4e00cec211568f158ccd24ba239ae8500456c31103a5",
+    "policyHash": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad",
+    "totalAllocatedWei": "0",
+    "totalPaidWei": "0",
+    "reservedWei": "0",
+    "availableWei": "0",
+    "model": "uma_ccip",
+    "source": {
+      "chainId": 8453,
+      "block": {
+        "number": "66814207",
+        "hash": "0xe01899ccad5abd75e4ad6ae8ae6545387c673b787a08cf9806445bf369e6e568",
+        "timestamp": "1796553217"
+      },
+      "relay": "0xaf92800203810162d4ac51150dd422b805671e1e",
+      "inputLog": "0x5b1c6e8e15df0751380913e349bce713c0d80b41",
+      "publisher": "0x4bd127f1d6aa2f146ed8ef2436ff0c26dbd26d95",
+      "oracle": "0x2abf1bd76655de80edb3086114315eec75af500c",
+      "currency": "0x4200000000000000000000000000000000000006",
+      "rulesHash": "0xafd569a548f91327355f23b96cae4cc8e21ddf013eef5c14527883eb4c134ace",
+      "rulesUri": "https://raw.githubusercontent.com/usehyperodds/rewards-contracts/7920bd061296ec1e1052c0136c3b0b10b67d2ed9/deployments/reward-rules-v2.md",
+      "liveness": "172800",
+      "minimumBondWei": "110000000000000000"
+    },
+    "challengeCoverage": "not_verified",
+    "sourceAuthenticity": "not_verified",
+    "providerConfiguration": "trusted"
+  },
   "checks": [
+    {
+      "name": "forwarder.release",
+      "matches": true,
+      "expected": "0x5bc44c1dbba7cc5f07fdd1e4c53934a41927ce5b3353ab419d1fd7f6fe7551d9",
+      "actual": "0x5bc44c1dbba7cc5f07fdd1e4c53934a41927ce5b3353ab419d1fd7f6fe7551d9"
+    },
+    {
+      "name": "forwarder.runtime",
+      "matches": true,
+      "expected": "0x5bc44c1dbba7cc5f07fdd1e4c53934a41927ce5b3353ab419d1fd7f6fe7551d9",
+      "actual": "0x5bc44c1dbba7cc5f07fdd1e4c53934a41927ce5b3353ab419d1fd7f6fe7551d9"
+    },
+    {
+      "name": "forwarder.safe",
+      "matches": true,
+      "expected": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f",
+      "actual": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f"
+    },
+    {
+      "name": "forwarder.vault",
+      "matches": true,
+      "expected": "0x76f831c33759508f5e703e3e5658c941ea332a85",
+      "actual": "0x76f831c33759508f5e703e3e5658c941ea332a85"
+    },
+    {
+      "name": "guard.release",
+      "matches": true,
+      "expected": "0xba7a52d1aa8cd1cd1b6f8de1d0c9942dee55c1b72965aedbb9063d7129d99310",
+      "actual": "0xba7a52d1aa8cd1cd1b6f8de1d0c9942dee55c1b72965aedbb9063d7129d99310"
+    },
+    {
+      "name": "guard.runtime",
+      "matches": true,
+      "expected": "0xba7a52d1aa8cd1cd1b6f8de1d0c9942dee55c1b72965aedbb9063d7129d99310",
+      "actual": "0xba7a52d1aa8cd1cd1b6f8de1d0c9942dee55c1b72965aedbb9063d7129d99310"
+    },
     {
       "name": "hook.recipient",
       "matches": true,
@@ -44,10 +109,22 @@
       "actual": "0x91f1072a6c114753bab48432f064074e6f460000"
     },
     {
-      "name": "lock.manifest",
+      "name": "safe.fallback",
       "matches": false,
-      "expected": "complete",
-      "actual": null
+      "expected": "0x0000000000000000000000000000000000000000",
+      "actual": "0xfd0732dc9e303f09fcef3a7388ad10a83459ec99"
+    },
+    {
+      "name": "safe.guard",
+      "matches": false,
+      "expected": "0x3b4560b07f1837301cad56999654ee578380bf89",
+      "actual": "0x0000000000000000000000000000000000000000"
+    },
+    {
+      "name": "safe.modules",
+      "matches": false,
+      "expected": ["0xab6c9cc2410378b23c9e18031130e355b3599e84"],
+      "actual": ["0xaa46724893dedd72658219405185fb0fc91e091c"]
     },
     {
       "name": "safe.owners",
@@ -92,6 +169,204 @@
       "actual": "1.4.1"
     },
     {
+      "name": "source.chain",
+      "matches": true,
+      "expected": "8453",
+      "actual": "8453"
+    },
+    {
+      "name": "source.currency.runtime",
+      "matches": true,
+      "expected": "0x8a3a1f6a9f9dce633117adee5b458245835a8645a8c8726a26382a4622508b1c",
+      "actual": "0x8a3a1f6a9f9dce633117adee5b458245835a8645a8c8726a26382a4622508b1c"
+    },
+    {
+      "name": "source.inputLog.chainId",
+      "matches": true,
+      "expected": "8453",
+      "actual": "8453"
+    },
+    {
+      "name": "source.inputLog.firstWeek",
+      "matches": true,
+      "expected": "1796601600",
+      "actual": "1796601600"
+    },
+    {
+      "name": "source.inputLog.policyHash",
+      "matches": true,
+      "expected": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad",
+      "actual": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad"
+    },
+    {
+      "name": "source.inputLog.publisher",
+      "matches": true,
+      "expected": "0x4bd127f1d6aa2f146ed8ef2436ff0c26dbd26d95",
+      "actual": "0x4bd127f1d6aa2f146ed8ef2436ff0c26dbd26d95"
+    },
+    {
+      "name": "source.inputLog.release",
+      "matches": true,
+      "expected": "0xbf3d1b81db005d41edc3c8eb37b0d8f69d89a5e6270a2e60f4ed66ee03cd8763",
+      "actual": "0xbf3d1b81db005d41edc3c8eb37b0d8f69d89a5e6270a2e60f4ed66ee03cd8763"
+    },
+    {
+      "name": "source.inputLog.runtime",
+      "matches": true,
+      "expected": "0xbf3d1b81db005d41edc3c8eb37b0d8f69d89a5e6270a2e60f4ed66ee03cd8763",
+      "actual": "0xbf3d1b81db005d41edc3c8eb37b0d8f69d89a5e6270a2e60f4ed66ee03cd8763"
+    },
+    {
+      "name": "source.oracle.runtime",
+      "matches": true,
+      "expected": "0xbccb103f43cfa45f1c79e947d7fa7ca578f7033c231c03c77c6aaf8084a06d37",
+      "actual": "0xbccb103f43cfa45f1c79e947d7fa7ca578f7033c231c03c77c6aaf8084a06d37"
+    },
+    {
+      "name": "source.relay.currency",
+      "matches": true,
+      "expected": "0x4200000000000000000000000000000000000006",
+      "actual": "0x4200000000000000000000000000000000000006"
+    },
+    {
+      "name": "source.relay.currency.service",
+      "matches": true,
+      "expected": "0x4200000000000000000000000000000000000006",
+      "actual": "0x4200000000000000000000000000000000000006"
+    },
+    {
+      "name": "source.relay.destinationChainId",
+      "matches": true,
+      "expected": "4663",
+      "actual": "4663"
+    },
+    {
+      "name": "source.relay.destinationSelector",
+      "matches": true,
+      "expected": "6180753054346818345",
+      "actual": "6180753054346818345"
+    },
+    {
+      "name": "source.relay.destinationSelector.service",
+      "matches": true,
+      "expected": "6180753054346818345",
+      "actual": "6180753054346818345"
+    },
+    {
+      "name": "source.relay.destinationVerifier",
+      "matches": true,
+      "expected": "0x4468c28a5d4175951fd3fc0aa6c7d27eb9830e81",
+      "actual": "0x4468c28a5d4175951fd3fc0aa6c7d27eb9830e81"
+    },
+    {
+      "name": "source.relay.gasLimit",
+      "matches": true,
+      "expected": "200000",
+      "actual": "200000"
+    },
+    {
+      "name": "source.relay.IDENTIFIER",
+      "matches": true,
+      "expected": "0x4153534552545f54525554483200000000000000000000000000000000000000",
+      "actual": "0x4153534552545f54525554483200000000000000000000000000000000000000"
+    },
+    {
+      "name": "source.relay.inputLog",
+      "matches": true,
+      "expected": "0x5b1c6e8e15df0751380913e349bce713c0d80b41",
+      "actual": "0x5b1c6e8e15df0751380913e349bce713c0d80b41"
+    },
+    {
+      "name": "source.relay.liveness",
+      "matches": true,
+      "expected": "172800",
+      "actual": "172800"
+    },
+    {
+      "name": "source.relay.liveness.service",
+      "matches": true,
+      "expected": "172800",
+      "actual": "172800"
+    },
+    {
+      "name": "source.relay.minimumBond",
+      "matches": true,
+      "expected": "110000000000000000",
+      "actual": "110000000000000000"
+    },
+    {
+      "name": "source.relay.oracle",
+      "matches": true,
+      "expected": "0x2abf1bd76655de80edb3086114315eec75af500c",
+      "actual": "0x2abf1bd76655de80edb3086114315eec75af500c"
+    },
+    {
+      "name": "source.relay.oracle.service",
+      "matches": true,
+      "expected": "0x2abf1bd76655de80edb3086114315eec75af500c",
+      "actual": "0x2abf1bd76655de80edb3086114315eec75af500c"
+    },
+    {
+      "name": "source.relay.policyHash",
+      "matches": true,
+      "expected": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad",
+      "actual": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad"
+    },
+    {
+      "name": "source.relay.release",
+      "matches": true,
+      "expected": "0x7ead61b3c2c1c24356593538033b2abf46ff9a5f2533d80fae1a51f86af66b8e",
+      "actual": "0x7ead61b3c2c1c24356593538033b2abf46ff9a5f2533d80fae1a51f86af66b8e"
+    },
+    {
+      "name": "source.relay.router",
+      "matches": true,
+      "expected": "0x881e3a65b4d4a04dd529061dd0071cf975f58bcd",
+      "actual": "0x881e3a65b4d4a04dd529061dd0071cf975f58bcd"
+    },
+    {
+      "name": "source.relay.router.service",
+      "matches": true,
+      "expected": "0x881e3a65b4d4a04dd529061dd0071cf975f58bcd",
+      "actual": "0x881e3a65b4d4a04dd529061dd0071cf975f58bcd"
+    },
+    {
+      "name": "source.relay.rulesHash",
+      "matches": true,
+      "expected": "0xafd569a548f91327355f23b96cae4cc8e21ddf013eef5c14527883eb4c134ace",
+      "actual": "0xafd569a548f91327355f23b96cae4cc8e21ddf013eef5c14527883eb4c134ace"
+    },
+    {
+      "name": "source.relay.rulesUri",
+      "matches": true,
+      "expected": "https://raw.githubusercontent.com/usehyperodds/rewards-contracts/7920bd061296ec1e1052c0136c3b0b10b67d2ed9/deployments/reward-rules-v2.md",
+      "actual": "https://raw.githubusercontent.com/usehyperodds/rewards-contracts/7920bd061296ec1e1052c0136c3b0b10b67d2ed9/deployments/reward-rules-v2.md"
+    },
+    {
+      "name": "source.relay.runtime",
+      "matches": true,
+      "expected": "0x7ead61b3c2c1c24356593538033b2abf46ff9a5f2533d80fae1a51f86af66b8e",
+      "actual": "0x7ead61b3c2c1c24356593538033b2abf46ff9a5f2533d80fae1a51f86af66b8e"
+    },
+    {
+      "name": "source.relay.sourceChainId",
+      "matches": true,
+      "expected": "8453",
+      "actual": "8453"
+    },
+    {
+      "name": "source.relay.vault",
+      "matches": true,
+      "expected": "0x76f831c33759508f5e703e3e5658c941ea332a85",
+      "actual": "0x76f831c33759508f5e703e3e5658c941ea332a85"
+    },
+    {
+      "name": "source.router.runtime",
+      "matches": true,
+      "expected": "0x84e1ee17ea4d59bf1a00fab1e5b88b84c4c0248559955dd9d753a695549c7ffe",
+      "actual": "0x84e1ee17ea4d59bf1a00fab1e5b88b84c4c0248559955dd9d753a695549c7ffe"
+    },
+    {
       "name": "splitter.feeWallet",
       "matches": true,
       "expected": "0xc850b32cabcb375815cdbf8a9ee8ecf31ba98ddb",
@@ -126,6 +401,120 @@
       "matches": true,
       "expected": "0x91f1072a6c114753bab48432f064074e6f460000",
       "actual": "0x91f1072a6c114753bab48432f064074e6f460000"
+    },
+    {
+      "name": "vault.accounting",
+      "matches": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "name": "vault.firstWeek",
+      "matches": true,
+      "expected": "1796601600",
+      "actual": "1796601600"
+    },
+    {
+      "name": "vault.policyHash",
+      "matches": true,
+      "expected": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad",
+      "actual": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad"
+    },
+    {
+      "name": "vault.release",
+      "matches": true,
+      "expected": "0x86a1a0747fdb1958941c1e37614b195f18dba10207b09b3deb781af087f365b9",
+      "actual": "0x86a1a0747fdb1958941c1e37614b195f18dba10207b09b3deb781af087f365b9"
+    },
+    {
+      "name": "vault.runtime",
+      "matches": true,
+      "expected": "0x86a1a0747fdb1958941c1e37614b195f18dba10207b09b3deb781af087f365b9",
+      "actual": "0x86a1a0747fdb1958941c1e37614b195f18dba10207b09b3deb781af087f365b9"
+    },
+    {
+      "name": "vault.verifier",
+      "matches": true,
+      "expected": "0x4468c28a5d4175951fd3fc0aa6c7d27eb9830e81",
+      "actual": "0x4468c28a5d4175951fd3fc0aa6c7d27eb9830e81"
+    },
+    {
+      "name": "vault.verifierCodeHash",
+      "matches": true,
+      "expected": "0xcdcd1a08862995cfa63e4e00cec211568f158ccd24ba239ae8500456c31103a5",
+      "actual": "0xcdcd1a08862995cfa63e4e00cec211568f158ccd24ba239ae8500456c31103a5"
+    },
+    {
+      "name": "verifier.destinationChain",
+      "matches": true,
+      "expected": "4663",
+      "actual": "4663"
+    },
+    {
+      "name": "verifier.destinationChainId",
+      "matches": true,
+      "expected": "4663",
+      "actual": "4663"
+    },
+    {
+      "name": "verifier.policyHash",
+      "matches": true,
+      "expected": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad",
+      "actual": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad"
+    },
+    {
+      "name": "verifier.release",
+      "matches": true,
+      "expected": "0xcdcd1a08862995cfa63e4e00cec211568f158ccd24ba239ae8500456c31103a5",
+      "actual": "0xcdcd1a08862995cfa63e4e00cec211568f158ccd24ba239ae8500456c31103a5"
+    },
+    {
+      "name": "verifier.router",
+      "matches": true,
+      "expected": "0x06fc836cf9839b1cd891c440a0a45242da6ae1c9",
+      "actual": "0x06fc836cf9839b1cd891c440a0a45242da6ae1c9"
+    },
+    {
+      "name": "verifier.router.runtime",
+      "matches": true,
+      "expected": "0x4ad6df5ea5f8e87f5c16c490b3a38b8eca75d989a497e334aee60f22ee267a5b",
+      "actual": "0x4ad6df5ea5f8e87f5c16c490b3a38b8eca75d989a497e334aee60f22ee267a5b"
+    },
+    {
+      "name": "verifier.router.service",
+      "matches": true,
+      "expected": "0x06fc836cf9839b1cd891c440a0a45242da6ae1c9",
+      "actual": "0x06fc836cf9839b1cd891c440a0a45242da6ae1c9"
+    },
+    {
+      "name": "verifier.runtime",
+      "matches": true,
+      "expected": "0xcdcd1a08862995cfa63e4e00cec211568f158ccd24ba239ae8500456c31103a5",
+      "actual": "0xcdcd1a08862995cfa63e4e00cec211568f158ccd24ba239ae8500456c31103a5"
+    },
+    {
+      "name": "verifier.sourceRelay",
+      "matches": true,
+      "expected": "0xaf92800203810162d4ac51150dd422b805671e1e",
+      "actual": "0xaf92800203810162d4ac51150dd422b805671e1e"
+    },
+    {
+      "name": "verifier.sourceSelector",
+      "matches": true,
+      "expected": "15971525489660198786",
+      "actual": "15971525489660198786"
+    },
+    {
+      "name": "verifier.sourceSelector.service",
+      "matches": true,
+      "expected": "15971525489660198786",
+      "actual": "15971525489660198786"
+    },
+    {
+      "name": "verifier.vault",
+      "matches": true,
+      "expected": "0x76f831c33759508f5e703e3e5658c941ea332a85",
+      "actual": "0x76f831c33759508f5e703e3e5658c941ea332a85"
     }
   ]
 }
