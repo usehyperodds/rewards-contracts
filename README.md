@@ -2,11 +2,11 @@
 
 Public source, tests and read-only verification tools for holder rewards on Base (8453) and Robinhood Chain (4663).
 
-**Six production contracts are deployed and source-verified. The reward lock is not activated.** Current reward ETH remains in the owner-controlled Safe. The production input service and CRE are not live yet.
+**Six production contracts are deployed and source-verified. The reward lock is not activated.** Current reward ETH remains in the owner-controlled Safe. The prospective input service and settlement monitor are deployed. CRE is not part of this deployment.
 
 [Deployment addresses, transactions and bytecode evidence](deployments/mainnet-uma-2026-12-06.json) · [Verified vault source](https://repo.sourcify.dev/4663/0xa274669dc2e94391976559233fF2810CaE2C8545).
 
-Activation still requires the live UMA-to-CCIP probe, operating input/monitoring services and the reviewed permanent Safe migration.
+The [dated runtime checks](deployments/runtime-readiness-2026-12-06.json) show the input worker and settlement monitor operating, with the first prospective input week beginning 2026-12-07. Activation still requires completing the live UMA-to-CCIP test and the reviewed permanent Safe migration.
 
 The [isolated mainnet test assertion](smoke-tests/2026-12-06/mainnet-assertion.json) is submitted. Its 48-hour UMA challenge window expires on **2026-12-08 at 02:05:55 UTC**. The test allocates zero rewards and uses separate contracts. [Pinned chain observations](smoke-tests/2026-12-06/mainnet-verification.json) confirm the pending assertion, separate challenge reserve, funded input publisher and unchanged production Safe. UMA finalization and Chainlink CCIP delivery remain pending.
 

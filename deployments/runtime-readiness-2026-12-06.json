@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-06T02:39:08.966947+00:00",
+  "status": "prospective-services-deployed-custody-lock-pending",
+  "applicationCommit": "23e973e00557a4578159db37eb3796774f29718f",
+  "deployment": {
+    "api": {
+      "status": "live",
+      "commit": "23e973e00557a4578159db37eb3796774f29718f",
+      "finishedAt": "2026-12-06T02:33:56.714718Z"
+    },
+    "web": {
+      "status": "live",
+      "commit": "23e973e00557a4578159db37eb3796774f29718f",
+      "finishedAt": "2026-12-06T02:36:11.057033Z"
+    }
+  },
+  "input": {
+    "chainId": 8453,
+    "inputLog": "0x2254572AB235C96934a81c2b3C0Ebc7062931cEb",
+    "policyHash": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad",
+    "rulesHash": "0x893b0f34468fa866c086b4d0feefcaff71d772b686bc34ca3512355615cdc6a6",
+    "firstWeek": "2026-12-07",
+    "publisher": "0x4bd127f1d6aa2f146ed8ef2436ff0c26dbd26d95",
+    "publisherRpc": "https://mainnet.base.org",
+    "firstPublicationObserved": false
+  },
+  "monitor": {
+    "relay": "0xB99F1ee0b1Cf65A763619F1af6d78953307eab06",
+    "policyHash": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad",
+    "fromBlock": "66654792",
+    "rpc": "https://base-rpc.publicnode.com"
+  },
+  "migration": {
+    "tag": "0025_payout_input_receipts",
+    "when": 1796523459046,
+    "sha256": "59312f7dd35edf16821b3e2a72fb26d94e2c211463203eee23418f9456f869d3",
+    "applied": true,
+    "exactSqlHashMatched": true,
+    "expectedTablesColumnsIndexesPresent": true
+  },
+  "httpObservations": [
+    {
+      "observedAt": "2026-12-06T02:34:56.572Z",
+      "values": {
+        "/healthz": {
+          "status": 200,
+          "ok": true
+        },
+        "/readyz": {
+          "status": 200,
+          "ready": true
+        },
+        "/trpc/meta.config": {
+          "status": 200,
+          "network": "mainnet",
+          "payout": true
+        },
+        "/trpc/meta.status": {
+          "status": 200,
+          "ready": true,
+          "sources": {
+            "payout.oracle": {
+              "ok": true,
+              "lastUpdateMs": 1796524486630,
+              "counts": {
+                "assertions": 0,
+                "criticalAlerts": 0
+              }
+            },
+            "payout.oracle.sources": {
+              "ok": false,
+              "lastUpdateMs": 1796524486519,
+              "counts": {
+                "manualReviewRequired": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "observedAt": "2026-12-06T02:36:06.976Z",
+      "values": {
+        "/healthz": {
+          "status": 200,
+          "ok": true
+        },
+        "/readyz": {
+          "status": 200,
+          "ready": true
+        },
+        "/trpc/meta.config": {
+          "status": 200,
+          "network": "mainnet",
+          "payout": true
+        },
+        "/trpc/meta.status": {
+          "status": 200,
+          "ready": true,
+          "sources": {
+            "payout.oracle": {
+              "ok": true,
+              "lastUpdateMs": 1796524546825,
+              "counts": {
+                "assertions": 0,
+                "criticalAlerts": 0
+              }
+            },
+            "payout.oracle.sources": {
+              "ok": false,
+              "lastUpdateMs": 1796524546726,
+              "counts": {
+                "manualReviewRequired": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "databaseObservations": [
+    {
+      "observedAt": "2026-12-06 02:35:00.443403+00",
+      "inputLeaseUpdatedAt": "2026-12-06 02:34:46.229+00",
+      "inputLeaseReleased": true,
+      "monitorPollAt": "1796524486630",
+      "monitorScanComplete": true,
+      "monitorOperational": "ok",
+      "finalized": {
+        "hash": "0xe80f57a03a29a8bd8b0cb4f9c1e4f5473def15115de5948b253a3e7c5901c5d3",
+        "number": "66663443",
+        "timestamp": "1796523064"
+      },
+      "assertions": 0,
+      "alerts": [],
+      "sourceReview": "manual_review_required",
+      "safeToApprove": false
+    },
+    {
+      "observedAt": "2026-12-06 02:36:11.143577+00",
+      "inputLeaseUpdatedAt": "2026-12-06 02:35:46.233+00",
+      "inputLeaseReleased": true,
+      "monitorPollAt": "1796524546825",
+      "monitorScanComplete": true,
+      "monitorOperational": "ok",
+      "finalized": {
+        "hash": "0xe80f57a03a29a8bd8b0cb4f9c1e4f5473def15115de5948b253a3e7c5901c5d3",
+        "number": "66663443",
+        "timestamp": "1796523064"
+      },
+      "assertions": 0,
+      "alerts": [],
+      "sourceReview": "manual_review_required",
+      "safeToApprove": false
+    }
+  ],
+  "logs": {
+    "since": "2026-12-06T02:33:09Z",
+    "inputWorkerFailures": 0,
+    "successfulMonitorPolls": 3,
+    "inputFailureQueryAt": "2026-12-06T02:35:49.502360+00:00",
+    "monitorSuccessQueryAt": "2026-12-06T02:36:55.847261+00:00"
+  },
+  "productionSafeLockActive": false,
+  "limits": [
+    "These are dated operational observations, not an independent security audit or cryptographic proof of the application deployment.",
+    "No prospective input publication is due before the week beginning 2026-12-07; no holder forecast was manufactured for this check.",
+    "The monitor tracks finalized assertions and evidence; it does not authenticate external market or trading inputs, approve assertions, or automatically dispute them. Independent source review remains required.",
+    "Reward ETH remains in the existing owner-controlled Safe. UMA test finalization, CCIP delivery and the permanent Safe migration are still pending."
+  ]
+}
