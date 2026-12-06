@@ -72,6 +72,26 @@ bun scripts/settlement.ts --bundle bundle.json --policy-hash 0x... --proposal pr
 
 This checks arithmetic over supplied inputs. It does not authenticate external data, prove complete acceptance history or certify a proposal for UMA. The report explicitly separates those missing checks. The public calculator's 29 tests include allocations, caps, rounding, reserve handling, canonicalization, domain binding and proof verification.
 
+## Verify input receipts and review an assertion
+
+The input verifier reconstructs complete signed forecast and cutoff history against finalized Base logs and this release's bytecode:
+
+```sh
+bun scripts/input-evidence.ts --rpc https://mainnet.base.org --archive revealed-inputs.json
+```
+
+The assertion checker also binds the exact local archive bytes to an actual UMA claim and checks the relay, report, payout arithmetic and input receipts:
+
+```sh
+bun scripts/assertion.ts --rpc https://mainnet.base.org \
+  --relay 0x... --assertion 0x... --policy-hash 0x... \
+  --from-block 0 --archive assertion-archive.json
+```
+
+Use the actual relay deployment block for `--from-block` and obtain the expected policy hash independently. The assertion archive is the strict JSON container `{version: 1, bundle: SettlementBundle, inputs: InputEvidence}`. Its exact bytes are committed by SHA-256; the normalized calculation bundle has a separate Keccak commitment. The checker reads only the supplied local file and RPC. It does not retrieve the proposal's URI or send any transaction.
+
+A matching report still returns `safeToApprove: false` and `sourceAuthenticity: "not_verified"`. These tools establish signatures, ordering and calculation; independently authenticating market results, source completeness, balances, prices and builder fills remains necessary before approving a payout. The production parameter observation is in [the policy file](deployments/robinhood-payout-policy.json), with hash `0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad`.
+
 ## Check current custody
 
 ```sh

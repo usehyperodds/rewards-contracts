@@ -57,7 +57,13 @@ contract RewardInputLog {
         _;
     }
 
-    function publishCard(uint64 week, bytes32 cardHash) external duringWeek(week) {
+    function publishCard(uint64 week, bytes32 cardHash, uint64 validAfter, uint64 validUntil)
+        external
+        duringWeek(week)
+    {
+        if (block.timestamp < validAfter || block.timestamp >= validUntil) {
+            revert OutsideAcceptanceWindow();
+        }
         if (cardHash == bytes32(0)) revert InvalidHash();
         if (rounds[week].cardHash != bytes32(0)) revert CardAlreadyPublished();
         rounds[week].cardHash = cardHash;
@@ -78,7 +84,12 @@ contract RewardInputLog {
     }
 
     /// @dev Preserve the effective cutoff history; later changes cannot invalidate earlier accepted forecasts.
-    function updateCutoffs(uint64 week, bytes32 commitment) external duringWeek(week) returns (uint64 sequence) {
+    function updateCutoffs(uint64 week, bytes32 commitment, uint64 validAfter)
+        external
+        duringWeek(week)
+        returns (uint64 sequence)
+    {
+        if (block.timestamp < validAfter) revert OutsideAcceptanceWindow();
         sequence = append(week, 1, commitment);
         emit CutoffsUpdated(week, sequence, commitment, rounds[week].head);
     }

@@ -40,7 +40,11 @@ The proposed contracts have no Hyperodds setter, withdrawal or upgrade authority
 
 The current calculator handles item 5's arithmetic from supplied inputs and builds the commitments and proofs. It deliberately does not claim that items 1–4 have been authenticated. A CRE workflow that merely calls the existing Hyperodds payout API would not meet these requirements.
 
-## Activation requirements
+## CRE alongside UMA
+
+The selected no-CRE route uses UMA as the fixed settlement authority and CCIP as transport. Later CRE automation can inspect the evidence, propose through the same relay or initiate funded UMA disputes. It does not become an alternative approval path for the vault. This requires a report consumer and challenger operations; it is a supported integration direction, not a deployed workflow. See [the combined design](optimistic-rewards.md#using-uma-and-chainlink-together).
+
+## Activation requirements for the CRE-only alternative
 
 CRE production deployment requires [organization approval](https://docs.chain.link/cre/guides/operations/deploy-access). The official CLI is authenticated, but reports deployment access is not enabled. The CLI has reported submission of an access request; this is not approval. Local development can continue while access is pending.
 

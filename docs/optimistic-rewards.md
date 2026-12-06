@@ -38,7 +38,7 @@ Disputed payouts can take substantially longer than 48 hours. Base disputes use 
 
 The publisher can censor submissions, stop publishing or commit unrecoverable data. It cannot change an earlier log entry or backdate a receipt. Every logged record must be revealed and checked; a missing or invalid record blocks the entire week's settlement. Because the vault advances sequentially, one unrecoverable week can permanently stop all later settlements. Existing finalized claims remain payable. Silently excluding an inconvenient record is forbidden. This exposes an explicit availability dependency on the application, not an allocation override.
 
-The live submission path is not yet connected. Before activation it must retain the full signed batch and random salt durably, submit the commitment, wait for the required Base finality, and return a verifiable receipt. An unsigned HTTP acknowledgment is not sufficient acceptance evidence. The public UI must distinguish pending from accepted. All revisions must be revealed after the privacy window closes. Retry/reorg handling must not create ambiguous duplicate acceptance.
+The proposed submission path now retains each full signed batch and random salt durably, stores signed transaction bytes before broadcast, and waits for canonical Base finality before accepting a forecast. The UI distinguishes pending from accepted, retries the original signed payload and provides a downloadable receipt. The queue checks ambiguous nonce consumption against finalized contract state before declaring a transaction replaced. Frozen cards recover without resampling. These changes are tested locally and are not deployed. Publication uses a dedicated gas-funded Base key; a stuck transaction still requires operational reconciliation. All revisions must be revealed after the privacy window closes.
 
 The weekly card commitment covers initial membership and terms, not later results or closing prices. Existing cutoffs can shorten during a week. Cutoff changes must be recorded with their effective ordering; previously accepted forecasts remain accepted, matching the existing service. Validate each receipt against terms effective when it was accepted, not the final cutoff in the database. Publication may be delayed: card lead time is measured from actual publication, while the holding window begins at the Monday boundary block.
 
@@ -52,11 +52,25 @@ Anyone can propose and fund the bond. Multiple proposals for one week are allowe
 
 Anyone can pay the quoted CCIP fee and dispatch an approved report. The existing destination verifier authenticates router, source chain and exact relay. The vault independently checks chain, policy, sequential week and available ETH before reserving an allocation. Finalized claims remain payable if new oracle settlements stop.
 
+## Public verification tools
+
+The read-only input verifier checks the known input-log runtime, immutable settings, finalized block hashes, complete event sequence, signed forecast preimages and their effective deadlines. It does not authenticate external market data or prove that the declared candidate universe is complete.
+
+The read-only assertion checker binds the exact archive bytes to the UMA assertion, checks relay code and immutable settings, reconstructs the payout root and verifies the public input log. It always reports `sourceAuthenticity: "not_verified"` and `safeToApprove: false`: matching signatures, hashes and arithmetic are not enough to validate market results, source completeness or trading volume. It accepts a local file and explicit RPC, and never fetches a proposal URI or sends a transaction.
+
+The production parameters observed on 2026-12-06 are recorded in `deployments/robinhood-payout-policy.json` in the public repository. Their canonical policy hash is `0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad`. This observation includes the live wallet exclusions and the existing fee-wallet exclusion; it does not activate a new policy onchain.
+
+## Using UMA and Chainlink together
+
+The launch path uses UMA for settlement and Chainlink CCIP for message delivery. CRE can later independently inspect the same public inputs and publish its findings, fund a proposal through the permissionless relay, or trigger a funded challenge before UMA's deadline. A CRE report consumer and operating budget would be needed for those automated writes. No CRE checker is deployed yet.
+
+CRE would use the same UMA settlement process, with no change to the vault or its immutable verifier. It can provide another way to propose or check evidence if the application worker is unavailable. It cannot replace missing source data, bypass UMA's dispute process or rescue a halted CCIP lane. An either-or approval route would let the weaker authority release rewards; requiring approval from both would block launch on CRE access. Neither route is part of the selected design.
+
 ## Remaining production work
 
 1. The optimistic trust model is accepted; define funded watcher coverage. UMA's [event monitor](https://github.com/UMAprotocol/protocol/tree/master/packages/monitor-v2/src/monitor-oo-v3) reports activity; it does not verify Hyperodds evidence. The existing calculator verifies supplied arithmetic, not source authenticity.
-2. Freeze the exact production policy and reproducible calculation/runtime source. Complete and publish the dispute rules, including external source finality, missing-source treatment, earlier-week streak history and the opening reserve.
-3. Connect card publication, cutoff changes and submission acknowledgments to the input log. Archive raw market observations, price inputs, builder files and chain ranges. Exercise omissions, reorgs, retries and unavailable data before opening a new card.
+2. Review the observed production policy and reproducible calculation/runtime source. Complete and publish the dispute rules, including external source finality, missing-source treatment, earlier-week streak history and the opening reserve.
+3. Deploy the tested card, cutoff and receipt pipeline. Complete raw-source collection for market observations, price inputs, builder files and chain ranges; the existing database-only exporter explicitly does not authenticate historical observations. Exercise omissions, reorgs, retries and unavailable data before opening a new card.
 4. Deploy and verify the input log and oracle/CCIP adapters, run a real mainnet end-to-end delivery without reward funds, and establish an independently reproducible weekly check plus monitoring coverage.
 5. Reconcile all legacy liabilities. Old database-only timestamps cannot be retroactively authenticated; resolve legacy payouts explicitly before the cutover. Choose the first new week only after the prospective collection path is operational.
 6. Publish and rehearse the exact irreversible Safe migration, refresh its execution-history evidence, verify every deployed dependency and then obtain the required Safe owner signatures. The migration planner's reviewed-settlement registry remains empty until those concrete checks are complete.

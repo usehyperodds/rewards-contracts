@@ -1,0 +1,39 @@
+{
+  "method": "payout-v3",
+  "token": "0x91f1072a6c114753bab48432f064074e6f460000",
+  "feeWallet": "0xc850b32cabcb375815cdbf8a9ee8ecf31ba98ddb",
+  "builder": "0xd31d379ba70a5b1a0689cfaa748beeeeac9846e9",
+  "minHoldingUsd": "100",
+  "holderShareBps": 5000,
+  "minimumQualifying": 3,
+  "cardSize": 10,
+  "cardPerCategory": 3,
+  "cardPerDay": 2,
+  "cardMinLeadSeconds": 86400,
+  "lineCloseSeconds": 3600,
+  "priceWindowSeconds": 604800,
+  "priceFallbackSeconds": 86400,
+  "minimumPriceSwaps": 24,
+  "tiersBps": [15000, 10000, 5000],
+  "capHoldingBps": 1000,
+  "streakStepBps": 1000,
+  "streakMaxBps": 15000,
+  "useSteps": [
+    {
+      "usd": "100",
+      "bps": 15000
+    },
+    {
+      "usd": "1000",
+      "bps": 20000
+    }
+  ],
+  "excluded": [
+    "0x0cd8a1145d5c8180ce34b03cbcf7b774eee89398",
+    "0x7743113dac2d9d34a4cc31182e9485f16f65a103",
+    "0x8605d655ce86b432598df9ceeaa61f60006ddd97",
+    "0xd31d379ba70a5b1a0689cfaa748beeeeac9846e9",
+    "0xd65a88d9dd641ad8b8b72d5024cd54cb4ecb9cd2",
+    "0xedff7294e4e36c251960e4967bac336a1397c973"
+  ]
+}

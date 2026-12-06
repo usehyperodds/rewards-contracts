@@ -1,14 +1,15 @@
 {
   "chainId": 4663,
   "block": {
-    "number": "131007417",
-    "hash": "0xcb0a4cd75e53832ba315f0fda897385e341ea99838f977c088914c2739b902ed",
-    "timestamp": "1796511078"
+    "number": "131067986",
+    "hash": "0x4f7a04d7dde2ed5ccf92dc15cfda65f654a8f0eec8b9285a4d4071ba1eea3a82",
+    "timestamp": "1796517836"
   },
   "custody": "owner_controlled",
   "allocation": "not_verified",
+  "safeHistory": "not_verified",
   "holderOnly": false,
-  "scope": "Checks deployment and current fee routing against the supplied manifest. Does not authenticate reward eligibility, settlement, or the safety of the expected bytecode.",
+  "scope": "Checks release bytecode, current settings, listed modules and fee routing. Does not reconstruct prior Safe delegatecalls or storage history; unlisted enabled module entries are not ruled out. When configured, validators remain trusted for eligibility and amounts; operator independence and input authenticity are not established.",
   "safe": {
     "address": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f",
     "singleton": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762",
@@ -55,6 +56,12 @@
       "actual": true
     },
     {
+      "name": "safe.release",
+      "matches": true,
+      "expected": "0xd7d408ebcd99b2b70be43e20253d6d92a8ea8fab29bd3be7f55b10032331fb4c",
+      "actual": "0xd7d408ebcd99b2b70be43e20253d6d92a8ea8fab29bd3be7f55b10032331fb4c"
+    },
+    {
       "name": "safe.runtime",
       "matches": true,
       "expected": "0xd7d408ebcd99b2b70be43e20253d6d92a8ea8fab29bd3be7f55b10032331fb4c",
@@ -65,6 +72,12 @@
       "matches": true,
       "expected": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762",
       "actual": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762"
+    },
+    {
+      "name": "safe.singleton.release",
+      "matches": true,
+      "expected": "0xb1f926978a0f44a2c0ec8fe822418ae969bd8c3f18d61e5103100339894f81ff",
+      "actual": "0xb1f926978a0f44a2c0ec8fe822418ae969bd8c3f18d61e5103100339894f81ff"
     },
     {
       "name": "safe.singleton.runtime",
@@ -89,6 +102,12 @@
       "matches": true,
       "expected": "0xba7401628167fbcd8f9db9f6ad2dda72ab41eacc",
       "actual": "0xba7401628167fbcd8f9db9f6ad2dda72ab41eacc"
+    },
+    {
+      "name": "splitter.release",
+      "matches": true,
+      "expected": "0x25e5f52b927d97822d86e07aca68b0d4f3d691a2d4def228d20661036787ef43",
+      "actual": "0x25e5f52b927d97822d86e07aca68b0d4f3d691a2d4def228d20661036787ef43"
     },
     {
       "name": "splitter.runtime",

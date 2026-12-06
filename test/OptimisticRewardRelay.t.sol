@@ -162,7 +162,7 @@ contract OptimisticRewardRelayTest {
         router = new TestCcipRouter();
         inputLog = new RewardInputLog(address(this), POLICY, WEEK);
         vm.warp(WEEK);
-        inputLog.publishCard(WEEK, keccak256("test-only-card"));
+        inputLog.publishCard(WEEK, keccak256("test-only-card"), 0, WEEK + 7 days);
         inputLog.accept(WEEK, keccak256("test-only-receipt"), WEEK, WEEK + 7 days);
         vm.warp(uint256(WEEK) + 7 days + 6 hours);
         relay = new OptimisticRewardRelay(config());
@@ -358,7 +358,7 @@ contract OptimisticRewardRelayTest {
         bytes32 original = keccak256(relay.claim(report(), EVIDENCE, URI));
         vm.warp(WEEK);
         RewardInputLog otherLog = new RewardInputLog(address(this), POLICY, WEEK);
-        otherLog.publishCard(WEEK, keccak256("test-only-card"));
+        otherLog.publishCard(WEEK, keccak256("test-only-card"), 0, WEEK + 7 days);
         otherLog.accept(WEEK, keccak256("test-only-receipt"), WEEK, WEEK + 7 days);
         OptimisticRewardRelay.Config memory value = config();
         value.inputLog = address(otherLog);

@@ -67,7 +67,7 @@ contract OptimisticRewardRelayForkTest {
         uint64 week = uint64((forkTime + 3 days) / 7 days * 7 days - 3 days - 7 days);
         vm.warp(week);
         RewardInputLog inputLog = new RewardInputLog(address(this), POLICY, week);
-        inputLog.publishCard(week, keccak256("fork-only-card"));
+        inputLog.publishCard(week, keccak256("fork-only-card"), 0, week + 7 days);
         inputLog.accept(week, keccak256("fork-only-forecast"), week, week + 7 days);
         vm.warp(forkTime);
         OptimisticRewardRelay relay = new OptimisticRewardRelay(
