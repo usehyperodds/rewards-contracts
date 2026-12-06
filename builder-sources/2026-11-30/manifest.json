@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "day": "2026-11-30",
+  "builder": "0xd31d379ba70a5b1a0689cfaa748beeeeac9846e9",
+  "sources": [
+    {
+      "file": "20261129-23.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261129/23.lz4",
+      "compressedBytes": 69655917,
+      "sha256": "0xf2ce554467d643b1ebb25bc4407b47f655885725a39f7d042cc7f640a60f3af5",
+      "etag": "\"c65bf102ea22c2ba7d79698d3b980e52-9\""
+    },
+    {
+      "file": "20261130-0.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/0.lz4",
+      "compressedBytes": 64108188,
+      "sha256": "0x212de997f48582a943ceda04c3a1ceef9b22e25e243d807ff7cd8fd9820e7328",
+      "etag": "\"a85247722a9bd58e5a59306b2e189d67-8\""
+    },
+    {
+      "file": "20261130-1.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/1.lz4",
+      "compressedBytes": 85976315,
+      "sha256": "0xb6bb0503003e14f6947f70615ba0433fafe7b49ad6f7ebac806b636f0b5542df",
+      "etag": "\"f71bfd9a1eeec86c9779888d68885fc5-11\""
+    },
+    {
+      "file": "20261130-2.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/2.lz4",
+      "compressedBytes": 47498773,
+      "sha256": "0x4cd1278afea186818059a55467c1f9487799de5ca80dfbbe040a32698f71d179",
+      "etag": "\"6598f5bfa8947da71b349ed8fe82d027-6\""
+    },
+    {
+      "file": "20261130-3.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/3.lz4",
+      "compressedBytes": 43931295,
+      "sha256": "0x802525d930c65f55562febd7504d93fe0dd8fed679e1a4a6bfbb639071772a07",
+      "etag": "\"f8a33a1632708fc3dac8b2c1552c7fba-6\""
+    },
+    {
+      "file": "20261130-4.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/4.lz4",
+      "compressedBytes": 32952466,
+      "sha256": "0x109f449b355c3e16c8ccced7952f7d37c3a88be6560986302d03ec116660c4de",
+      "etag": "\"b55f4b1d5730ce7a55d26fce00da0a81-4\""
+    },
+    {
+      "file": "20261130-5.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/5.lz4",
+      "compressedBytes": 38778485,
+      "sha256": "0x9e45037a069ce8a858a1e65d3a743cce0e3d07cdc1d8e7c62394390c5bb9648c",
+      "etag": "\"54b9203af362ea1e98fd45322351f0cd-5\""
+    },
+    {
+      "file": "20261130-6.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/6.lz4",
+      "compressedBytes": 39484511,
+      "sha256": "0x3e92512e18484d597110af826eee6b1fd131f330d380fb548c9b997b8ebd05a4",
+      "etag": "\"20c2a7f6ab058027fe95208bc860c4fd-5\""
+    },
+    {
+      "file": "20261130-7.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/7.lz4",
+      "compressedBytes": 36126217,
+      "sha256": "0x53e170c87d6a3d4a87b6cc4fe3c9dda09ad3867fed5df73d8aeb18c73710bf14",
+      "etag": "\"c67eac8aff26762b40b8ead434e843a9-5\""
+    },
+    {
+      "file": "20261130-8.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/8.lz4",
+      "compressedBytes": 38952832,
+      "sha256": "0x44cc858461709c09bddfd23addb72b275b102098a6b17f0281d66af112219ff1",
+      "etag": "\"41275205bc77343d55291b626ec57c29-5\""
+    },
+    {
+      "file": "20261130-9.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/9.lz4",
+      "compressedBytes": 41535969,
+      "sha256": "0xd94bdcf86f2301a2b21e57500b1572ae60f976a3627a86fc5ef2a3111ea0ae0a",
+      "etag": "\"a99cae9a7aac2fb19576c1c5b1535393-5\""
+    },
+    {
+      "file": "20261130-10.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/10.lz4",
+      "compressedBytes": 35735311,
+      "sha256": "0x32887da6f557198ee9091829c724b6a2c19145008da1645b795444953d4fc80b",
+      "etag": "\"411a402297843f74cd63256b7a016adc-5\""
+    },
+    {
+      "file": "20261130-11.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/11.lz4",
+      "compressedBytes": 33443650,
+      "sha256": "0xf4207507320c654615a3fbe11ebe92f1a98c451a91a6cb8c1483fef21cdf74f0",
+      "etag": "\"7d432b3621f84ea1594bcb08806eb421-4\""
+    },
+    {
+      "file": "20261130-12.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/12.lz4",
+      "compressedBytes": 47305771,
+      "sha256": "0x2d6e8763f9d5de1121dc340fb597a017b029234a08368f4ae03b3f00162ad8cb",
+      "etag": "\"250657c8419626908c95e20c695539ba-6\""
+    },
+    {
+      "file": "20261130-13.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/13.lz4",
+      "compressedBytes": 48780963,
+      "sha256": "0xa3c25f560205be616f65afda9d2c95d0681e5e0ab82ecdef8acb8ef01d93abfa",
+      "etag": "\"ce55790e7ff7cddd4c7c46ea0347637b-6\""
+    },
+    {
+      "file": "20261130-14.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/14.lz4",
+      "compressedBytes": 100306142,
+      "sha256": "0x8f06df8ff6ff8c4df787f98ccb3e917346f3c238c6704326a2e6e9329a2b67ef",
+      "etag": "\"80be5b6f654ad7a9e0c42a39492a19c8-12\""
+    },
+    {
+      "file": "20261130-15.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/15.lz4",
+      "compressedBytes": 85019164,
+      "sha256": "0x59cb1fadef0f88414f27e0141f465df6f8a63cea85863405717db6b8407e4033",
+      "etag": "\"3a82d3a5b27e8fcc97060129fc540068-11\""
+    },
+    {
+      "file": "20261130-16.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/16.lz4",
+      "compressedBytes": 63855255,
+      "sha256": "0x46621bb6fbf073352b1266eca86d4ad31505e7ad2a8857b939b47a17b4cf768f",
+      "etag": "\"43a76de38316a13484e93509e96a3ed3-8\""
+    },
+    {
+      "file": "20261130-17.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/17.lz4",
+      "compressedBytes": 51417139,
+      "sha256": "0xfcc91ec47866cda4b2d01532b8b468c666f95c18d9b112c73cb1a6f68c402598",
+      "etag": "\"7ff460e3f94806fbc9af458eb3941901-7\""
+    },
+    {
+      "file": "20261130-18.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/18.lz4",
+      "compressedBytes": 46097991,
+      "sha256": "0xb9a0267c3fba653002d05565c9b83ff8255a434075e0ded4ff169f081d80dc1d",
+      "etag": "\"b1b9d9295bfda9c28365758a8574cf92-6\""
+    },
+    {
+      "file": "20261130-19.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/19.lz4",
+      "compressedBytes": 42414971,
+      "sha256": "0xcf287e82cc3b5e2de38669b0e9f29d625227ba3ee34ef170aa64a5c693c4d621",
+      "etag": "\"663497f7e312e4d310a898fb7888bdb3-6\""
+    },
+    {
+      "file": "20261130-20.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/20.lz4",
+      "compressedBytes": 56363556,
+      "sha256": "0xd9d2c4a6e84e9bdd847e92873708ac2f776bd717bb05b5d7ddb40163d827dd47",
+      "etag": "\"f772edaa6064c8e4ba9fe7378571969d-7\""
+    },
+    {
+      "file": "20261130-21.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/21.lz4",
+      "compressedBytes": 46060990,
+      "sha256": "0xb53d0e88577e6cfe9308da4e222b55359abae5085c547ae3b4d2ce0789186537",
+      "etag": "\"468d89dab4ec0b2269eb942b2f5c0f43-6\""
+    },
+    {
+      "file": "20261130-22.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/22.lz4",
+      "compressedBytes": 44970851,
+      "sha256": "0x7d3daf91ca0c7a1994345729db7d76ea510920ef20cba40628d4d69350986368",
+      "etag": "\"ffc7fc829c4d154cf923c171217e35bd-6\""
+    },
+    {
+      "file": "20261130-23.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261130/23.lz4",
+      "compressedBytes": 56514332,
+      "sha256": "0x8f27ebe1072be068bf1d78631d68a806ca7e2efa2cb623be0e8e308d93d9f248",
+      "etag": "\"ad9b634f2763ca80affdab5a673b9e17-7\""
+    },
+    {
+      "file": "20261201-0.lz4",
+      "bucket": "hl-mainnet-node-data",
+      "region": "ap-northeast-1",
+      "key": "node_fills_by_block/hourly/20261201/0.lz4",
+      "compressedBytes": 55234082,
+      "sha256": "0xb6fa962d90adf51501f706491261aff05b81d7a93bfab7775c1ab9b8879390e3",
+      "etag": "\"ebe6f855376c19381bcdd3b11b854614-7\""
+    }
+  ]
+}

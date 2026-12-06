@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "purpose": "Historical source validation; not a weekly settlement or custody activation",
+  "day": "2026-11-30",
+  "builder": "0xd31d379ba70a5b1a0689cfaa748beeeeac9846e9",
+  "sourceVersion": "hl-node-fills-v1",
+  "report": "0x98092c598e425ffac47a0328164eeb7cab4114e78e63bc5e602527f67407cb79.json",
+  "rawObjects": 26,
+  "compressedBytes": 1352521136,
+  "decodedBytes": 6496767908,
+  "utcDayBlocks": 1218060,
+  "utcDayParticipantFills": 13333844,
+  "matchingBuilderFills": 0,
+  "rawMirror": "https://github.com/usehyperodds/rewards-contracts/releases/tag/builder-archive-validation-2026-11-30",
+  "sourceComparison": "Downloaded from the official Requester Pays bucket; response lengths and ETags matched the recorded listing, and SHA-256 hashes were computed over the downloaded bytes. An independently implemented streaming replay agreed on coverage and counts.",
+  "independentAudit": false,
+  "sourceAuthenticity": "external_source_trust",
+  "rewardLockActive": false,
+  "settlementAuthorized": false,
+  "rulesV2Sha256": "0xafd569a548f91327355f23b96cae4cc8e21ddf013eef5c14527883eb4c134ace",
+  "limitations": [
+    "A complete historical day does not establish a complete future week.",
+    "The raw mirror preserves the observed bytes; it does not independently authenticate Hyperliquid.",
+    "GitHub release immutability protects published assets and the tag from modification, not perpetual availability.",
+    "No reward assertion, Safe migration, allocation or holder payment is authorized by this example."
+  ]
+}

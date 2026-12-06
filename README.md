@@ -6,7 +6,7 @@ Public source, tests and read-only verification tools for holder rewards on Base
 
 [Deployment addresses, transactions and bytecode evidence](deployments/mainnet-uma-2026-12-06.json) · [Verified vault source](https://repo.sourcify.dev/4663/0xa274669dc2e94391976559233fF2810CaE2C8545).
 
-The [dated runtime checks](deployments/runtime-readiness-2026-12-06.json) record earlier input-worker and monitor operation; they do not establish current publishing or source readiness. The pinned rules require complete official daily builder-fill exports. Missing exports remain an activation blocker and cannot be treated as zero trading activity.
+The [dated runtime checks](deployments/runtime-readiness-2026-12-06.json) record earlier input-worker and monitor operation; they do not establish current publishing or source readiness. The deployed rules require complete daily builder-fill exports. Archive validation found that available daily CSVs can omit later fills. The [candidate version 2 rules](deployments/reward-rules-v2.md) and [reproducible node archive example](builder-sources/2026-11-30/README.md) address this source problem while preserving the financial policy. They are not active until a new relay commits their exact hash and the remaining activation checks pass.
 
 The [isolated mainnet test assertion](smoke-tests/2026-12-06/mainnet-assertion.json) is submitted. Its 48-hour UMA challenge window expires on **2026-12-08 at 02:05:55 UTC**. The test allocates zero rewards and uses separate contracts. [Pinned chain observations](smoke-tests/2026-12-06/mainnet-verification.json) confirm the pending assertion, separate challenge reserve, funded input publisher and unchanged production Safe. UMA finalization and Chainlink CCIP delivery remain pending.
 
