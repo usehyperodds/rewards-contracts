@@ -4,7 +4,7 @@ Public source, tests and read-only verification tools for holder rewards on Base
 
 **Six production contracts are deployed and source-verified. The reward lock is not activated.** Current reward ETH remains in the owner-controlled Safe. The production input service and CRE are not live yet.
 
-[Deployment addresses, transactions and bytecode evidence](deployments/mainnet-uma-2026-12-06.json) · [Verified vault source](https://repo.sourcify.dev/4663/0x02144E77780D3Cc608cb90BC3aDAAEa01dc5E37d).
+[Deployment addresses, transactions and bytecode evidence](deployments/mainnet-uma-2026-12-06.json) · [Verified vault source](https://repo.sourcify.dev/4663/0xa274669dc2e94391976559233fF2810CaE2C8545).
 
 Activation still requires the live UMA-to-CCIP probe, operating input/monitoring services and the reviewed permanent Safe migration.
 
