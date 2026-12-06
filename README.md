@@ -109,7 +109,7 @@ A matching report still returns `safeToApprove: false` and `sourceAuthenticity: 
 ```sh
 bun run check:custody -- \
   --rpc https://rpc.mainnet.chain.robinhood.com \
-  --base-rpc https://mainnet.base.org \
+  --base-rpc https://base-rpc.publicnode.com \
   --manifest deployments/robinhood-current.json
 ```
 
