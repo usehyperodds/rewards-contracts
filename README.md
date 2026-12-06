@@ -16,15 +16,23 @@ The [Safe history review](deployments/robinhood-safe-history.md) covers the reco
 
 ## Settlement options under development
 
-The existing forecast, accuracy, holding, streak, trading-boost and cap rules must be preserved. Several inputs currently come from database records and external APIs. Authenticating forecast timing, the complete holder history, market results and trading records remains required.
+The existing forecast, accuracy, holding, streak, trading-boost and cap rules are preserved in the published calculator. Several inputs currently come from database records and external APIs. Authenticating forecast timing, the complete holder history, market results and trading records remains required.
 
-The proposed managed path uses Chainlink CRE on Base and a CCIP approval message to Robinhood:
+The current no-CRE candidate uses UMA on Base and CCIP approval messages to Robinhood:
+
+- `OptimisticRewardRelay` creates explicit `ASSERT_TRUTH2` assertions, with WETH bonds at least as large as the declared payout. Only a true final oracle resolution authorizes delivery. Undisputed assertions are accepted automatically; active, funded challenge coverage is required.
+- `RewardInputLog` commits the initial card, opaque signed forecasts and cutoff updates in public order. Every input must be revealed after the privacy window. The application publisher can censor or permanently halt new settlements, but cannot rewrite old entries. Inclusion windows prevent delayed transactions from recording expired forecasts.
+- The proposed production challenge period is 48 hours. Disputes can take longer. UMA governance, voters, external sources and CCIP remain explicit trust dependencies.
+
+The [no-CRE implementation plan](docs/optimistic-rewards.md) describes the remaining input-pipeline, watcher and activation work. These contracts are not deployed production services. CRE can later act as another checker, proposer or challenger without gaining a separate vault-approval path.
+
+The earlier CRE transport candidate remains available for review:
 
 - `CreRewardRelay` accepts reports only from its fixed forwarder and workflow ID. It binds the destination chain, vault and policy, and rejects conflicting settlements for the same week.
 - `CcipRewardVerifier` accepts messages only from its fixed router, source chain selector and relay. It uses the provider's default CCVs with full finality. The message carries approval; reward ETH stays on Robinhood. The sender funds CCIP fees separately.
 - `RewardMessage` binds the weekly root, amount and input commitment to the vault's settlement statement. Duplicate delivery cannot create a second weekly allocation.
 
-These are transport prototypes, not a deployed workflow or proof of authentic inputs. Chainlink administration, default CCV configuration, service availability, the fixed workflow and its data sources remain trust dependencies. The [managed settlement design](docs/reward-oracle.md) describes the remaining work and activation requirements. A workflow that only repeats the Hyperodds payout API would not authenticate its inputs independently.
+The CRE contracts are transport prototypes, not a deployed workflow or proof of authentic inputs. Chainlink administration, default CCV configuration, service availability, the fixed workflow and its data sources remain trust dependencies. The [managed settlement design](docs/reward-oracle.md) describes the remaining work and activation requirements. A workflow that only repeats the Hyperodds payout API would not authenticate its inputs independently.
 
 `QuorumRewardVerifier` is an optional alternative, not the selected production service. It requires two of three fixed validators to sign a domain-bound settlement. Those operators must independently check eligibility and amounts; two colluding validators could approve incorrect payouts. Addresses and signatures alone do not prove operator independence.
 
@@ -47,12 +55,22 @@ Fork tests operate only in local execution. Set `REWARDS_FORK_RPC` for the Safe 
 REWARDS_FORK_RPC=https://rpc.mainnet.chain.robinhood.com \
   forge test --match-contract RewardsSafeForkTest -vv
 REWARDS_BASE_FORK_RPC=https://mainnet.base.org \
-  forge test --match-contract RewardTransportForkTest -vv
+  forge test --match-contract '(RewardTransport|OptimisticRewardRelay)ForkTest' -vv
 ```
 
-The Safe fork suite creates test Safes using the deployed factory and checks owner, module, delegatecall and refund paths. The transport fork test submits a data-only message through the actual Base router on a local fork; it does not test real cross-chain delivery or a production CRE workflow. Local suites cover claims, reserve accounting, validator signatures, message authentication, domain separation, replay and fee handling.
+The Safe fork suite creates test Safes using the deployed factory and checks owner, module, delegatecall and refund paths. The UMA fork suite checks the current identifier/collateral and a real OOv3 assertion, challenge period, settlement and bond refund. It uses synthetic evidence and does not validate production reward inputs. The transport fork test submits a data-only message through the actual Base router on a local fork; it does not test real cross-chain delivery or a production CRE workflow. Local suites cover claims, reserve accounting, validator signatures, message authentication, domain separation, replay and fee handling.
 
 `artifacts/rewards-standard-input.json` is the Solidity standard JSON input for independent compilation and explorer verification. `artifacts/rewards.json` contains ABI, creation/runtime bytecode and immutable-reference offsets. `bash build.sh` regenerates both from the public source. The standalone checker additionally uses the fixed FeeSplitter runtime and its immutable offsets in `artifacts/fee-splitter-runtime.json`.
+
+## Recompute an allocation
+
+`tools/settlement.ts` and `tools/payout.ts` publish the existing payout-v3 calculation, canonical input commitment and claim proof construction. Supply an independently obtained policy hash:
+
+```sh
+bun scripts/settlement.ts --bundle bundle.json --policy-hash 0x... --proposal proposal.json
+```
+
+This checks arithmetic over supplied inputs. It does not authenticate external data, prove complete acceptance history or certify a proposal for UMA. The report explicitly separates those missing checks. The public calculator's 29 tests include allocations, caps, rounding, reserve handling, canonicalization, domain binding and proof verification.
 
 ## Check current custody
 

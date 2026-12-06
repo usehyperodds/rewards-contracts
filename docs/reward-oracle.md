@@ -2,6 +2,8 @@
 
 Status: integration research and tested transport prototypes. No production CRE workflow, oracle adapter or rewards lock has been activated. The current Safe remains owner-controlled.
 
+The user has requested a path that does not wait for CRE production access. The current alternative is [UMA optimistic settlement plus CCIP](optimistic-rewards.md), with an explicitly different trust model: undisputed claims are accepted automatically and active, funded challenge coverage is required. CRE access is not a dependency of that candidate.
+
 The chosen requirement is to preserve payout-v3 and disclose independent oracle trust. A managed oracle can run the calculation and attest to its result without Hyperodds operating the signing keys. It does not make an operator-controlled input feed trustworthy.
 
 ## Proposed service

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "bun test test/custody.test.ts",
+    "test": "bun test test/custody.test.ts test/settlement.test.ts",
     "check:custody": "bun scripts/custody.ts",
     "build": "bash build.sh"
   },

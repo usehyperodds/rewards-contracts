@@ -10,7 +10,8 @@ from pathlib import Path
 contracts = {}
 sources = {}
 for name in (
-    "RewardsGuard", "RewardsForwarder", "RewardsVault", "QuorumRewardVerifier", "CreRewardRelay", "CcipRewardVerifier"
+    "RewardsGuard", "RewardsForwarder", "RewardsVault", "QuorumRewardVerifier", "CreRewardRelay", "CcipRewardVerifier",
+    "RewardInputLog", "OptimisticRewardRelay"
 ):
     artifact = json.loads(Path(f"out/{name}.sol/{name}.json").read_text())
     names = {}
