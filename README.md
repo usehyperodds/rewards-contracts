@@ -1,8 +1,12 @@
 # Hyperodds rewards contracts
 
-Public source, tests and a read-only custody checker for proposed holder rewards on Robinhood Chain (4663).
+Public source, tests and read-only verification tools for holder rewards on Base (8453) and Robinhood Chain (4663).
 
-**Not activated. Current reward ETH remains in the owner-controlled Safe. No production CRE workflow or reward settlement service has been deployed.** This repository shows the implementation under development; it does not establish that funds are locked exclusively for holders.
+**Six production contracts are deployed and source-verified. The reward lock is not activated.** Current reward ETH remains in the owner-controlled Safe. The production input service and CRE are not live yet.
+
+[Deployment addresses, transactions and bytecode evidence](deployments/mainnet-uma-2026-12-06.json) · [Verified vault source](https://repo.sourcify.dev/4663/0x02144E77780D3Cc608cb90BC3aDAAEa01dc5E37d).
+
+Activation still requires the live UMA-to-CCIP probe, operating input/monitoring services and the reviewed permanent Safe migration.
 
 ## Proposed custody
 

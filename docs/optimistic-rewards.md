@@ -1,6 +1,6 @@
 # Mainnet settlement without CRE
 
-Status: UMA integration candidate, not an activated rewards lock. The user approved optimistic settlement with a 48-hour challenge window on 2026-12-06. The production payout runner remains unchanged.
+Status: all six production contracts are deployed and source-verified on Base and Robinhood. The rewards lock is not activated and the production input pipeline is not deployed yet. Optimistic settlement uses a 48-hour challenge window. See the [deployment evidence](../../contracts/deployments/mainnet-uma-2026-12-06.json).
 
 ## Proposed route
 
