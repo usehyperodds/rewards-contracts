@@ -37,7 +37,7 @@ const uint = z
   .bigint()
   .min(0n)
   .max(2n ** 256n - 1n);
-const configSchema = z.strictObject({
+export const optimisticRelayConfigSchema = z.strictObject({
   oracle: nonzeroAddress,
   currency: nonzeroAddress,
   inputLog: nonzeroAddress,
@@ -54,17 +54,17 @@ const configSchema = z.strictObject({
   minimumBond: uint,
   gasLimit: z.number().int().positive(),
 });
-export type OptimisticRelayConfig = z.infer<typeof configSchema>;
+export type OptimisticRelayConfig = z.infer<typeof optimisticRelayConfigSchema>;
 
 const relayArtifact = rewards.contracts.OptimisticRewardRelay;
-const RELAY_ABI = relayArtifact.abi as Abi;
-const PROPOSED = parseAbiItem(
+export const RELAY_ABI = relayArtifact.abi as Abi;
+export const PROPOSED = parseAbiItem(
   "event Proposed(bytes32 indexed assertionId, bytes32 indexed statement, address indexed asserter, uint256 bond, bytes32 evidenceHash, string evidenceUri)",
 );
 const ASSERTION_MADE = parseAbiItem(
   "event AssertionMade(bytes32 indexed assertionId, bytes32 domainId, bytes claim, address indexed asserter, address callbackRecipient, address escalationManager, address caller, uint64 expirationTime, address currency, uint256 bond, bytes32 indexed identifier)",
 );
-const ORACLE_ABI = [
+export const ORACLE_ABI = [
   {
     type: "function",
     name: "getAssertion",
@@ -166,7 +166,7 @@ export function parseAssertionArchive(bytes: Uint8Array) {
 
 export function verifyAssertionBundle(
   archive: z.infer<typeof assertionArchiveSchema>,
-  config: OptimisticRelayConfig,
+  config: Pick<OptimisticRelayConfig, "inputLog" | "destinationChainId" | "vault" | "rulesHash">,
   expectedPolicyHash: Hex,
 ) {
   const { bundle, inputs } = archive;
@@ -257,7 +257,7 @@ const checkNames = [
 ] as const;
 type CheckName = (typeof checkNames)[number];
 type Check = { status: "not_checked" | "passed" | "failed" | "unavailable"; detail?: string };
-interface AssertionReview {
+export interface AssertionReview {
   version: 1;
   status: "review_required" | "checks_failed" | "unavailable";
   safeToApprove: false;
@@ -350,12 +350,12 @@ export async function reviewOptimisticAssertion(
     const readRelay = (functionName: string, args?: readonly unknown[]) =>
       client.readContract({ address: relay, abi: RELAY_ABI, functionName, args, blockNumber: block.number });
     const config = await check("relayRuntime", async () => {
-      const names = Object.keys(configSchema.shape);
+      const names = Object.keys(optimisticRelayConfigSchema.shape);
       const [values, code] = await Promise.all([
         Promise.all(names.map((name) => readRelay(name))),
         client.getCode({ address: relay, blockNumber: block.number }),
       ]);
-      const config = configSchema.parse(
+      const config = optimisticRelayConfigSchema.parse(
         Object.fromEntries(names.map((name, index) => [name, values[index]])),
       );
       requireReview(

@@ -38,6 +38,8 @@ The CRE contracts are transport prototypes, not a deployed workflow or proof of 
 
 The contracts have implementation tests and internal review, not an independent security audit. Production activation requires the completed input and settlement system, verified deployed contracts, provider delivery testing, a complete migration rehearsal and independent review. There is no admin recovery route after a correctly installed permanent lock.
 
+The candidate [version 1 dispute rules](deployments/reward-rules-v1.md) preserve the published calculation and explicitly distinguish unavailable evidence from zero activity. Their exact hash must be pinned in any deployed relay.
+
 ## Reproduce
 
 Use Foundry, Python 3 and Bun. Foundry installs Solidity 0.8.36 as configured. These commands do not use operator keys or broadcast transactions.
@@ -100,7 +102,7 @@ bun run check:custody -- \
   --manifest deployments/robinhood-current.json
 ```
 
-The CLI only reads the supplied RPC. It prints a JSON report from one pinned block and exits nonzero when the full proposed configuration is absent or does not match. A nonzero exit is expected for the current `lock: null` manifest. The checker recognizes the optional quorum implementation; managed transport prototypes are not enabled as a production verification scheme.
+The CLI only reads the supplied RPC. It prints a JSON report from one pinned block and exits nonzero when the full proposed configuration is absent or does not match. A nonzero exit is expected for the current `lock: null` manifest. The checker recognizes the optional quorum implementation and the UMA/CCIP implementation. An UMA manifest requires an explicit `--base-rpc` and verifies both chains, including the fixed publisher, oracle, routers, peer addresses, policy and 48-hour challenge window. Matching code still does not establish authentic allocations or complete Safe history.
 
 - [Current rewards Safe](https://robinhoodchain.blockscout.com/address/0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f)
 - [Current FeeSplitter](https://robinhoodchain.blockscout.com/address/0xd0a74e4e96797aa0174194d60e921937480ecab3)

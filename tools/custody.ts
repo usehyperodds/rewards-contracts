@@ -1,24 +1,19 @@
-import { type Address, type Hex, keccak256, type PublicClient, pad, toHex, zeroAddress } from "viem";
+import { type Address, type Hex, keccak256, type PublicClient, toHex, zeroAddress } from "viem";
 import { z } from "zod";
 import rewards from "../artifacts/rewards.json";
+import {
+  custodyAddress as address,
+  custodyDeployment as deployment,
+  custodyHash as hash,
+  releaseRuntime,
+} from "./custody-release";
+import { umaCustodyRuntimes, umaVerifier, verifyUmaCustody } from "./custody-uma";
 import feeSplitter from "../artifacts/fee-splitter-runtime.json";
 
 const SENTINEL = "0x0000000000000000000000000000000000000001" as const;
 // Safe 1.4.1 release artifacts from @safe-global/safe-contracts.
 const SAFE_PROXY_HASH = "0xd7d408ebcd99b2b70be43e20253d6d92a8ea8fab29bd3be7f55b10032331fb4c";
 const SAFE_L2_HASH = "0xb1f926978a0f44a2c0ec8fe822418ae969bd8c3f18d61e5103100339894f81ff";
-const HASH = /^0x[0-9a-fA-F]{64}$/;
-const address = z
-  .string()
-  .regex(/^0x[0-9a-fA-F]{40}$/)
-  .transform((value) => value.toLowerCase() as Address)
-  .refine((value) => value !== zeroAddress && value !== SENTINEL);
-const hash = z
-  .string()
-  .regex(HASH)
-  .transform((value) => value.toLowerCase() as Hex);
-const codeHash = hash.refine((value) => value !== keccak256("0x") && value !== `0x${"0".repeat(64)}`);
-const deployment = z.strictObject({ address, codeHash });
 const firstWeek = z.string().refine((value) => {
   if (!/^[1-9][0-9]{0,19}$/.test(value)) return false;
   const timestamp = BigInt(value);
@@ -45,33 +40,16 @@ export const custodyManifest = z.strictObject({
     .strictObject({
       guard: deployment,
       forwarder: deployment,
-      vault: deployment.extend({ verifier: quorum, policyHash: hash, firstWeek }),
+      vault: deployment.extend({
+        verifier: z.discriminatedUnion("model", [quorum, umaVerifier]),
+        policyHash: hash,
+        firstWeek,
+      }),
     })
     .nullable(),
 });
 
 export type CustodyManifest = z.infer<typeof custodyManifest>;
-
-interface RuntimeArtifact {
-  deployedBytecode: string;
-  immutables: Record<string, { start: number; length: number }[]>;
-}
-
-function releaseRuntime(compiled: RuntimeArtifact, values: Record<string, Hex>): Hex {
-  if (Object.keys(compiled.immutables).sort().join() !== Object.keys(values).sort().join()) {
-    throw new Error("Release immutable fields do not match.");
-  }
-  let runtime = compiled.deployedBytecode;
-  for (const [name, ranges] of Object.entries(compiled.immutables)) {
-    const value = pad(values[name]!, { size: 32 });
-    for (const range of ranges) {
-      if (range.length !== 32) throw new Error("Invalid release immutable range.");
-      const start = 2 + range.start * 2;
-      runtime = runtime.slice(0, start) + value.slice(2) + runtime.slice(start + 64);
-    }
-  }
-  return runtime as Hex;
-}
 
 export function quorumRuntime(validators: readonly Address[], policyHash: Hex): Hex {
   if (validators.length !== 3) throw new Error("Expected three quorum validators.");
@@ -92,10 +70,13 @@ export function custodyRuntimes(manifest: CustodyManifest) {
   });
   const lock = manifest.lock;
   if (!lock) return { splitter };
-  const verifier = quorumRuntime(
-    lock.vault.verifier.validators.map((entry) => entry.address),
-    lock.vault.policyHash,
-  );
+  const verifier =
+    lock.vault.verifier.model === "validator_quorum"
+      ? quorumRuntime(
+          lock.vault.verifier.validators.map((entry) => entry.address),
+          lock.vault.policyHash,
+        )
+      : umaCustodyRuntimes(lock.vault.verifier, lock.vault, manifest.chainId).verifier;
   return {
     splitter,
     verifier,
@@ -210,7 +191,7 @@ export interface CustodyReport {
   chainId: number;
   block: { number: string; hash: Hex; timestamp: string };
   custody: "matches_manifest" | "owner_controlled" | "not_verified";
-  allocation: "not_verified" | "validator_quorum";
+  allocation: "not_verified" | "validator_quorum" | "uma_ccip";
   safeHistory: "not_verified";
   holderOnly: false;
   scope: string;
@@ -226,19 +207,31 @@ export interface CustodyReport {
     balanceWei: string;
   };
   balances: { splitterWei: string; vaultWei: string | null };
-  settlement: {
-    verifier: Address;
-    verifierCodeHash: Hex;
-    policyHash: Hex;
-    model: "validator_quorum";
-    threshold: string;
-    validators: { address: Address; label: string | null }[];
-    independence: "not_verified";
-    totalAllocatedWei: string;
-    totalPaidWei: string;
-    reservedWei: string;
-    availableWei: string;
-  } | null;
+  settlement:
+    | ({
+        verifier: Address;
+        verifierCodeHash: Hex;
+        policyHash: Hex;
+        totalAllocatedWei: string;
+        totalPaidWei: string;
+        reservedWei: string;
+        availableWei: string;
+      } & (
+        | {
+            model: "validator_quorum";
+            threshold: string;
+            validators: { address: Address; label: string | null }[];
+            independence: "not_verified";
+          }
+        | {
+            model: "uma_ccip";
+            source: Awaited<ReturnType<typeof verifyUmaCustody>>["source"];
+            challengeCoverage: "not_verified";
+            sourceAuthenticity: "not_verified";
+            providerConfiguration: "trusted";
+          }
+      ))
+    | null;
   checks: CustodyCheck[];
 }
 
@@ -279,8 +272,14 @@ async function modulesAt(client: PublicClient, safe: Address, blockNumber: bigin
   throw new Error("Safe module list exceeded the verification limit.");
 }
 
-export async function verifyCustody(client: PublicClient, input: unknown): Promise<CustodyReport> {
+export async function verifyCustody(
+  client: PublicClient,
+  input: unknown,
+  baseClient?: PublicClient,
+): Promise<CustodyReport> {
   const manifest = custodyManifest.parse(input);
+  if (manifest.lock?.vault.verifier.model === "uma_ccip" && !baseClient)
+    throw new Error("An explicit Base client is required for UMA custody verification.");
   const runtimes = custodyRuntimes(manifest);
   const chainId = await client.getChainId();
   if (chainId !== manifest.chainId) throw new Error("RPC chain does not match the manifest.");
@@ -407,31 +406,6 @@ export async function verifyCustody(client: PublicClient, input: unknown): Promi
     check("vault.verifierCodeHash", lock.vault.verifier.codeHash, verifierCodeHash as Hex);
     check("vault.policyHash", lock.vault.policyHash, policyHash as Hex);
     check("vault.firstWeek", lock.vault.firstWeek, String(firstWeek));
-    const [validators, quorumThreshold, verifierPolicy] = await Promise.all([
-      client.readContract({
-        address: verifier,
-        abi: CUSTODY_ABI,
-        functionName: "getValidators",
-        blockNumber,
-      }),
-      client.readContract({ address: verifier, abi: CUSTODY_ABI, functionName: "threshold", blockNumber }),
-      client.readContract({ address: verifier, abi: CUSTODY_ABI, functionName: "policyHash", blockNumber }),
-    ]);
-    const validatorAddresses = (validators as readonly Address[]).map(
-      (value) => value.toLowerCase() as Address,
-    );
-    const expectedValidators = lock.vault.verifier.validators.map((entry) => entry.address);
-    check("verifier.validators", expectedValidators, validatorAddresses);
-    check("verifier.threshold", "2", String(quorumThreshold));
-    check("verifier.policyHash", lock.vault.policyHash, verifierPolicy as Hex);
-    check("verifier.release", keccak256(runtimes.verifier!), lock.vault.verifier.codeHash);
-    check(
-      "verifier.separateFromOwners",
-      true,
-      validatorAddresses.every(
-        (value) => !ownerAddresses.includes(value) && value !== manifest.splitter.feeWallet,
-      ),
-    );
     check(
       "vault.accounting",
       true,
@@ -439,22 +413,73 @@ export async function verifyCustody(client: PublicClient, input: unknown): Promi
         (allocated as bigint) - (paid as bigint) === reserved &&
         (reserved as bigint) + (available as bigint) === held,
     );
-    settlement = {
+    const accounting = {
       verifier,
       verifierCodeHash: verifierCodeHash as Hex,
       policyHash: policyHash as Hex,
-      model: "validator_quorum",
-      threshold: String(quorumThreshold),
-      validators: validatorAddresses.map((value) => ({
-        address: value,
-        label: lock.vault.verifier.validators.find((entry) => entry.address === value)?.label ?? null,
-      })),
-      independence: "not_verified",
       totalAllocatedWei: String(allocated),
       totalPaidWei: String(paid),
       reservedWei: String(reserved),
       availableWei: String(available),
     };
+    if (lock.vault.verifier.model === "validator_quorum") {
+      const [validators, quorumThreshold, verifierPolicy] = await Promise.all([
+        client.readContract({
+          address: verifier,
+          abi: CUSTODY_ABI,
+          functionName: "getValidators",
+          blockNumber,
+        }),
+        client.readContract({ address: verifier, abi: CUSTODY_ABI, functionName: "threshold", blockNumber }),
+        client.readContract({ address: verifier, abi: CUSTODY_ABI, functionName: "policyHash", blockNumber }),
+      ]);
+      const validatorAddresses = (validators as readonly Address[]).map(
+        (value) => value.toLowerCase() as Address,
+      );
+      const expectedValidators = lock.vault.verifier.validators.map((entry) => entry.address);
+      check("verifier.validators", expectedValidators, validatorAddresses);
+      check("verifier.threshold", "2", String(quorumThreshold));
+      check("verifier.policyHash", lock.vault.policyHash, verifierPolicy as Hex);
+      check("verifier.release", keccak256(runtimes.verifier!), lock.vault.verifier.codeHash);
+      check(
+        "verifier.separateFromOwners",
+        true,
+        validatorAddresses.every(
+          (value) => !ownerAddresses.includes(value) && value !== manifest.splitter.feeWallet,
+        ),
+      );
+      settlement = {
+        ...accounting,
+        model: "validator_quorum",
+        threshold: String(quorumThreshold),
+        validators: validatorAddresses.map((value) => ({
+          address: value,
+          label:
+            lock.vault.verifier.model === "validator_quorum"
+              ? (lock.vault.verifier.validators.find((entry) => entry.address === value)?.label ?? null)
+              : null,
+        })),
+        independence: "not_verified",
+      };
+    } else {
+      const observed = await verifyUmaCustody(
+        client,
+        baseClient!,
+        lock.vault.verifier,
+        lock.vault,
+        chainId,
+        blockNumber,
+      );
+      checks.push(...observed.checks);
+      settlement = {
+        ...accounting,
+        model: "uma_ccip",
+        source: observed.source,
+        challengeCoverage: "not_verified",
+        sourceAuthenticity: "not_verified",
+        providerConfiguration: "trusted",
+      };
+    }
   } else {
     check("lock.manifest", "complete", null);
   }
@@ -483,11 +508,11 @@ export async function verifyCustody(client: PublicClient, input: unknown): Promi
     chainId,
     block: { number: String(blockNumber), hash: block.hash, timestamp: String(block.timestamp) },
     custody,
-    allocation: custody === "matches_manifest" && settlement ? "validator_quorum" : "not_verified",
+    allocation: custody === "matches_manifest" && settlement ? settlement.model : "not_verified",
     safeHistory: "not_verified",
     holderOnly: false,
     scope:
-      "Checks release bytecode, current settings, listed modules and fee routing. Does not reconstruct prior Safe delegatecalls or storage history; unlisted enabled module entries are not ruled out. When configured, validators remain trusted for eligibility and amounts; operator independence and input authenticity are not established.",
+      "Checks release bytecode, current settings, listed modules and fee routing. Does not reconstruct prior Safe delegatecalls or storage history; unlisted enabled module entries are not ruled out. When configured, validators remain trusted for eligibility and amounts; operator independence and input authenticity are not established. UMA settlements require honest challengers and available evidence during the 48-hour window; UMA governance, CCIP provider configuration and publisher availability remain trusted. Code matching does not authenticate source data or prove challenge coverage.",
     safe: {
       address: safe,
       singleton,

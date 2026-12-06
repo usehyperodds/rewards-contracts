@@ -12,6 +12,7 @@ import {
   toHex,
   zeroAddress,
 } from "viem";
+import rewards from "../artifacts/rewards.json";
 import {
   CUSTODY_ABI,
   type CustodyManifest,
@@ -20,6 +21,8 @@ import {
   quorumRuntime,
   verifyCustody,
 } from "../tools/custody";
+import { createCustodyStatus } from "../tools/custody-status";
+import { UMA_CUSTODY_SERVICES, type UmaVerifier, umaCustodyRuntimes } from "../tools/custody-uma";
 import safeRelease from "./fixtures/safe-1.4.1.json";
 
 const addr = (n: number) => pad(toHex(n), { size: 20 });
@@ -31,8 +34,8 @@ const SENTINEL = addr(1);
 const GUARD_SLOT = keccak256(toHex("guard_manager.guard.address"));
 const FALLBACK_SLOT = keccak256(toHex("fallback_manager.handler.address"));
 
-function manifest(): CustodyManifest {
-  const expected: CustodyManifest = {
+function manifest() {
+  const expected = {
     version: 1,
     chainId: 4663,
     safe: {
@@ -69,13 +72,13 @@ function manifest(): CustodyManifest {
         firstWeek: "345600",
       },
     },
-  };
+  } satisfies CustodyManifest;
   const runtime = custodyRuntimes(expected);
   expected.splitter.codeHash = keccak256(runtime.splitter);
   expected.lock!.guard.codeHash = keccak256(runtime.guard!);
   expected.lock!.forwarder.codeHash = keccak256(runtime.forwarder!);
   expected.lock!.vault.codeHash = keccak256(runtime.vault!);
-  return expected;
+  return expected as Omit<typeof expected, "lock"> & { lock: typeof expected.lock | null };
 }
 
 function fixture() {
@@ -277,7 +280,7 @@ describe("public custody verification", () => {
     expect(report.holderOnly).toBe(false);
     expect(report.safeHistory).toBe("not_verified");
     expect(report.scope).toContain("unlisted enabled module entries are not ruled out");
-    expect(report.settlement?.independence).toBe("not_verified");
+    expect(report.settlement).toMatchObject({ model: "validator_quorum", independence: "not_verified" });
     expect(report.settlement).toMatchObject({
       totalAllocatedWei: "400",
       totalPaidWei: "100",
@@ -458,5 +461,384 @@ describe("public custody verification", () => {
     verifier.validators.reverse();
     verifier.validators[1] = verifier.validators[0];
     expect(custodyManifest.safeParse(expected).success).toBe(false);
+  });
+});
+
+describe("public custody status cache", () => {
+  test("coalesces reads, expires results and drops stale success on failure", async () => {
+    const f = fixture();
+    const report = await verifyCustody(f.client, f.expected);
+    let now = 1_800_000_000_000;
+    let calls = 0;
+    let fail = false;
+    const status = createCustodyStatus(
+      async () => {
+        calls++;
+        if (fail) throw new Error("RPC with a credential must not reach public output.");
+        return report;
+      },
+      () => now,
+    );
+    const [first, other] = await Promise.all([status(), status()]);
+    expect(first).toBe(other);
+    expect(first.ok).toBe(true);
+    expect(calls).toBe(1);
+    now += 29_000;
+    expect(await status()).toBe(first);
+    now += 1_000;
+    fail = true;
+    const unavailable = await status();
+    expect(unavailable.ok).toBe(false);
+    expect(unavailable.report).toBeNull();
+    expect(JSON.stringify(unavailable)).not.toContain("credential");
+    expect(calls).toBe(2);
+    now += 4_999;
+    expect(await status()).toBe(unavailable);
+    now += 1;
+    fail = false;
+    expect((await status()).ok).toBe(true);
+    expect(calls).toBe(3);
+  });
+
+  test("does not report an old or implausibly future block as fresh", async () => {
+    const f = fixture();
+    const report = await verifyCustody(f.client, f.expected);
+    for (const now of [1_800_000_121_000, 1_799_999_969_000]) {
+      const status = createCustodyStatus(
+        async () => report,
+        () => now,
+      );
+      expect(await status()).toMatchObject({ ok: false, report: null, reason: "stale_block" });
+    }
+  });
+});
+
+function umaFixture() {
+  const original = fixture();
+  const expected: CustodyManifest = structuredClone(original.expected);
+  const services = UMA_CUSTODY_SERVICES;
+  const verifier: UmaVerifier = {
+    model: "uma_ccip",
+    address: expected.lock!.vault.verifier.address,
+    codeHash: CODE_HASH,
+    router: { address: services.destinationRouter, codeHash: CODE_HASH },
+    source: {
+      chainId: 8453,
+      selector: services.baseSelector,
+      inputLog: { address: addr(40), codeHash: CODE_HASH, publisher: addr(41) },
+      relay: {
+        address: addr(42),
+        codeHash: CODE_HASH,
+        oracle: { address: services.oracle, codeHash: CODE_HASH },
+        currency: { address: services.currency, codeHash: CODE_HASH },
+        router: { address: services.baseRouter, codeHash: CODE_HASH },
+        destinationSelector: services.destinationSelector,
+        rulesHash: pad("0x06", { size: 32 }),
+        rulesUri: "https://example.test/uma-rules.txt",
+        liveness: "172800",
+        minimumBondWei: "110000000000000000",
+        gasLimit: 200000,
+      },
+    },
+  };
+  expected.lock!.vault.verifier = verifier;
+  const state = {
+    chainId: 8453,
+    timestamp: 1_800_000_000,
+    reorg: false,
+    outage: false,
+    overrides: new Map<string, unknown>(),
+    code: new Map<Address, Hex>(),
+  };
+  const reads: { chain: string; method: string; block: unknown }[] = [];
+  const refresh = () => {
+    const sourceRuntime = umaCustodyRuntimes(verifier, expected.lock!.vault, expected.chainId);
+    verifier.codeHash = keccak256(sourceRuntime.verifier);
+    verifier.source.relay.codeHash = keccak256(sourceRuntime.relay);
+    verifier.source.inputLog.codeHash = keccak256(sourceRuntime.inputLog);
+    const runtime = custodyRuntimes(expected);
+    expected.lock!.vault.codeHash = keccak256(runtime.vault!);
+    original.state.verifierCodeHash = verifier.codeHash;
+    original.state.code.set(verifier.address, sourceRuntime.verifier);
+    original.state.code.set(expected.lock!.vault.address, runtime.vault!);
+    original.state.code.set(verifier.router.address, CODE);
+    state.code.set(verifier.source.relay.address, sourceRuntime.relay);
+    state.code.set(verifier.source.inputLog.address, sourceRuntime.inputLog);
+    for (const service of [
+      verifier.source.relay.oracle,
+      verifier.source.relay.currency,
+      verifier.source.relay.router,
+    ])
+      state.code.set(service.address, CODE);
+  };
+  refresh();
+  const values = () => {
+    const source = verifier.source;
+    const relay = source.relay;
+    const vault = expected.lock!.vault;
+    return {
+      verifier: {
+        router: verifier.router.address,
+        sourceSelector: BigInt(source.selector),
+        sourceRelay: relay.address,
+        destinationChainId: BigInt(expected.chainId),
+        vault: vault.address,
+        policyHash: vault.policyHash,
+      },
+      inputLog: {
+        publisher: source.inputLog.publisher,
+        policyHash: vault.policyHash,
+        firstWeek: BigInt(vault.firstWeek),
+        chainId: BigInt(source.chainId),
+      },
+      relay: {
+        oracle: relay.oracle.address,
+        currency: relay.currency.address,
+        inputLog: source.inputLog.address,
+        router: relay.router.address,
+        sourceChainId: BigInt(source.chainId),
+        destinationSelector: BigInt(relay.destinationSelector),
+        destinationChainId: BigInt(expected.chainId),
+        destinationVerifier: verifier.address,
+        vault: vault.address,
+        policyHash: vault.policyHash,
+        rulesHash: relay.rulesHash,
+        rulesUri: relay.rulesUri,
+        liveness: BigInt(relay.liveness),
+        minimumBond: BigInt(relay.minimumBondWei),
+        gasLimit: relay.gasLimit,
+        IDENTIFIER: pad(toHex("ASSERT_TRUTH2"), { size: 32, dir: "right" }),
+      },
+    };
+  };
+  const response = (kind: "verifier" | "inputLog" | "relay", data: Hex) => {
+    const abi = (
+      kind === "verifier"
+        ? rewards.contracts.CcipRewardVerifier.abi
+        : kind === "inputLog"
+          ? rewards.contracts.RewardInputLog.abi
+          : rewards.contracts.OptimisticRewardRelay.abi
+    ) as Abi;
+    const { functionName } = decodeFunctionData({ abi, data });
+    const fields = values()[kind] as Record<string, unknown>;
+    const result = state.overrides.get(`${kind}.${functionName}`) ?? fields[functionName];
+    if (result === undefined) throw new Error("Unexpected UMA getter.");
+    return encodeFunctionResult({ abi, functionName, result });
+  };
+  const destination = createPublicClient({
+    transport: custom(
+      {
+        async request({ method, params }) {
+          if (method === "eth_call") {
+            const args = params as unknown as [{ to: Address; data: Hex }, unknown];
+            if (args[0].to.toLowerCase() === verifier.address) {
+              reads.push({ chain: "destination", method, block: args[1] });
+              return response("verifier", args[0].data);
+            }
+          }
+          return original.client.request({ method, params } as Parameters<typeof original.client.request>[0]);
+        },
+      },
+      { retryCount: 0 },
+    ),
+  });
+  const base = createPublicClient({
+    transport: custom(
+      {
+        async request({ method, params }) {
+          if (state.outage) throw new Error("SECRET_RPC_CREDENTIAL");
+          const args = (params ?? []) as unknown[];
+          if (method === "eth_chainId") return toHex(state.chainId);
+          if (method === "eth_getBlockByNumber")
+            return {
+              number: toHex(456),
+              hash:
+                state.reorg && args[0] !== "latest"
+                  ? pad("0x9999", { size: 32 })
+                  : pad("0x456", { size: 32 }),
+              timestamp: toHex(state.timestamp),
+              gasLimit: "0x0",
+              gasUsed: "0x0",
+              difficulty: "0x0",
+              size: "0x0",
+              transactions: [],
+            };
+          reads.push({ chain: "source", method, block: args[1] });
+          if (method === "eth_getCode")
+            return state.code.get(String(args[0]).toLowerCase() as Address) ?? "0x";
+          if (method !== "eth_call") throw new Error("Unexpected Base RPC method.");
+          const call = args[0] as { to: Address; data: Hex };
+          return response(
+            call.to.toLowerCase() === verifier.source.inputLog.address ? "inputLog" : "relay",
+            call.data,
+          );
+        },
+      },
+      { retryCount: 0 },
+    ),
+  });
+  return {
+    expected,
+    verifier,
+    state,
+    reads,
+    refresh,
+    base,
+    destination,
+    destinationState: original.state,
+    destinationReads: original.reads,
+  };
+}
+
+describe("UMA and CCIP custody verification", () => {
+  test("checks both known releases and every immutable link at independently pinned blocks", async () => {
+    const f = umaFixture();
+    const report = await verifyCustody(f.destination, f.expected, f.base);
+    expect(report.custody).toBe("matches_manifest");
+    expect(report.allocation).toBe("uma_ccip");
+    expect(report.holderOnly).toBe(false);
+    expect(report.settlement).toMatchObject({
+      model: "uma_ccip",
+      challengeCoverage: "not_verified",
+      sourceAuthenticity: "not_verified",
+      providerConfiguration: "trusted",
+      source: {
+        chainId: 8453,
+        block: { number: "456" },
+        publisher: f.verifier.source.inputLog.publisher,
+        liveness: "172800",
+      },
+    });
+    expect(f.reads.filter((r) => r.chain === "source").every((r) => r.block === toHex(456))).toBe(true);
+    expect(f.reads.filter((r) => r.chain === "destination").every((r) => r.block === toHex(BLOCK))).toBe(
+      true,
+    );
+    expect(f.destinationReads.every((r) => r.block === toHex(BLOCK))).toBe(true);
+    expect(report.scope).toContain("honest challengers");
+  });
+
+  test("rejects broken cross-chain, policy, publisher and challenge configuration getters", async () => {
+    const mismatches: [string, unknown][] = [
+      ["verifier.router", addr(900)],
+      ["verifier.sourceRelay", addr(900)],
+      ["verifier.sourceSelector", 1n],
+      ["verifier.destinationChainId", 1n],
+      ["verifier.policyHash", pad("0x99", { size: 32 })],
+      ["verifier.vault", addr(900)],
+      ["relay.inputLog", addr(900)],
+      ["relay.destinationVerifier", addr(900)],
+      ["relay.destinationChainId", 1n],
+      ["relay.sourceChainId", 1n],
+      ["relay.destinationSelector", 1n],
+      ["relay.vault", addr(900)],
+      ["relay.policyHash", pad("0x99", { size: 32 })],
+      ["relay.rulesHash", pad("0x99", { size: 32 })],
+      ["relay.rulesUri", "https://example.test/wrong-rules"],
+      ["relay.liveness", 86400n],
+      ["relay.minimumBond", 1n],
+      ["relay.gasLimit", 1],
+      ["relay.IDENTIFIER", pad(toHex("ASSERT_TRUTH"), { size: 32, dir: "right" })],
+      ["inputLog.publisher", addr(900)],
+      ["inputLog.chainId", 1n],
+      ["inputLog.firstWeek", 1n],
+      ["inputLog.policyHash", pad("0x99", { size: 32 })],
+    ];
+    for (const [name, value] of mismatches) {
+      const f = umaFixture();
+      f.state.overrides.set(name, value);
+      const report = await verifyCustody(f.destination, f.expected, f.base);
+      expect(report.custody).toBe("not_verified");
+      expect(report.allocation).toBe("not_verified");
+      expect(report.holderOnly).toBe(false);
+    }
+  });
+
+  test("a manifest cannot endorse counterfeit verifier, relay or log code", async () => {
+    for (const name of ["verifier", "relay", "inputLog"] as const) {
+      const f = umaFixture();
+      const contract = name === "verifier" ? f.verifier : f.verifier.source[name];
+      contract.codeHash = CODE_HASH;
+      if (name === "verifier") f.destinationState.code.set(contract.address, CODE);
+      else f.state.code.set(contract.address, CODE);
+      const report = await verifyCustody(f.destination, f.expected, f.base);
+      expect(
+        report.checks.find(
+          (c) => c.name === (name === "verifier" ? "verifier.release" : `source.${name}.release`),
+        )?.matches,
+      ).toBe(false);
+      expect(report.allocation).toBe("not_verified");
+    }
+  });
+
+  test("pins provider service code and known addresses even when custom relay code matches its manifest", async () => {
+    for (const name of ["oracle", "currency", "router"] as const) {
+      const f = umaFixture();
+      f.verifier.source.relay[name].address = addr(900);
+      f.refresh();
+      const report = await verifyCustody(f.destination, f.expected, f.base);
+      expect(report.checks.find((c) => c.name === "source.relay.release")?.matches).toBe(true);
+      expect(report.checks.find((c) => c.name === `source.relay.${name}.service`)?.matches).toBe(false);
+      expect(report.allocation).toBe("not_verified");
+    }
+    const f = umaFixture();
+    f.state.code.set(f.verifier.source.relay.oracle.address, "0x");
+    expect((await verifyCustody(f.destination, f.expected, f.base)).custody).toBe("not_verified");
+  });
+
+  test("rejects an unapproved challenge duration and every missing source configuration", async () => {
+    const f = umaFixture();
+    f.verifier.source.relay.liveness = "86400";
+    f.refresh();
+    expect((await verifyCustody(f.destination, f.expected, f.base)).allocation).toBe("not_verified");
+    const copy = structuredClone(f.expected);
+    delete (copy.lock!.vault.verifier as unknown as Record<string, unknown>).source;
+    expect(custodyManifest.safeParse(copy).success).toBe(false);
+    f.verifier.source.relay.rulesUri = "https://user:password@example.test/rules";
+    expect(custodyManifest.safeParse(f.expected).success).toBe(false);
+  });
+
+  test("requires an explicit Base client and refuses either chain reorg or wrong source chain", async () => {
+    let f = umaFixture();
+    await expect(verifyCustody(f.destination, f.expected)).rejects.toThrow("explicit Base");
+    f = umaFixture();
+    f.state.chainId = 1;
+    await expect(verifyCustody(f.destination, f.expected, f.base)).rejects.toThrow("Base RPC chain");
+    f = umaFixture();
+    f.state.reorg = true;
+    await expect(verifyCustody(f.destination, f.expected, f.base)).rejects.toThrow(
+      "Base verification block changed",
+    );
+    f = umaFixture();
+    f.destinationState.reorg = true;
+    await expect(verifyCustody(f.destination, f.expected, f.base)).rejects.toThrow(
+      "Verification block changed",
+    );
+  });
+
+  test("public status refuses an old Base checkpoint even with a fresh Robinhood checkpoint", async () => {
+    const f = umaFixture();
+    f.state.timestamp -= 121;
+    const report = await verifyCustody(f.destination, f.expected, f.base);
+    const status = createCustodyStatus(
+      async () => report,
+      () => 1_800_000_000_000,
+    );
+    expect(await status()).toMatchObject({ ok: false, reason: "stale_block", report: null });
+  });
+
+  test("a Base outage cannot reuse successful custody status or expose RPC secrets", async () => {
+    const f = umaFixture();
+    let now = 1_800_000_000_000;
+    const status = createCustodyStatus(
+      () => verifyCustody(f.destination, f.expected, f.base),
+      () => now,
+    );
+    expect((await status()).ok).toBe(true);
+    now += 30_000;
+    f.state.outage = true;
+    const failed = await status();
+    expect(failed.ok).toBe(false);
+    expect(failed.report).toBeNull();
+    expect(JSON.stringify(failed)).not.toContain("SECRET");
   });
 });
