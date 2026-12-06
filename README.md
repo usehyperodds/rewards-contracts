@@ -8,6 +8,8 @@ Public source, tests and read-only verification tools for holder rewards on Base
 
 Activation still requires the live UMA-to-CCIP probe, operating input/monitoring services and the reviewed permanent Safe migration.
 
+The earlier UMA/CCIP deployment is retired before activation. Its Base relay `0x5d59fce739577c0d9fcd629621405badbe158f1f`, Robinhood verifier `0xb99f1ee0b1cf65a763619f1af6d78953307eab06` and vault `0x02144e77780d3cc608cb90bc3adaaea01dc5e37d` must not be used for production rewards. The current deployment record above replaces this stack and pins the retained source release and exact rules hash.
+
 ## Proposed custody
 
 - `RewardsGuard` rejects Safe owner transactions, including withdrawals, configuration changes and gas-refund transfers.
