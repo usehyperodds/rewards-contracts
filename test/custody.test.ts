@@ -13,6 +13,8 @@ import {
   zeroAddress,
 } from "viem";
 import rewards from "../artifacts/rewards.json";
+import deployed from "../deployments/mainnet-uma-2026-12-06.json";
+import published from "../deployments/robinhood-current.json";
 import {
   CUSTODY_ABI,
   type CustodyManifest,
@@ -691,6 +693,68 @@ function umaFixture() {
 }
 
 describe("UMA and CCIP custody verification", () => {
+  test("the published expected lock matches all deployed contracts and compiled runtimes", () => {
+    const manifest = custodyManifest.parse(published);
+    const lock = manifest.lock!;
+    const verifier = lock.vault.verifier;
+    if (verifier.model !== "uma_ccip") throw new Error("Expected the deployed UMA verifier.");
+    const runtime = custodyRuntimes(manifest);
+    const source = umaCustodyRuntimes(verifier, lock.vault, manifest.chainId);
+    const pins = [
+      ["robinhood.guard", lock.guard, runtime.guard!],
+      ["robinhood.forwarder", lock.forwarder, runtime.forwarder!],
+      ["robinhood.vault", lock.vault, runtime.vault!],
+      ["robinhood.verifier", verifier, runtime.verifier!],
+      ["base.inputLog", verifier.source.inputLog, source.inputLog],
+      ["base.relay", verifier.source.relay, source.relay],
+    ] as const;
+    for (const [id, pin, code] of pins) {
+      const contract = deployed.chains.flatMap((chain) => chain.contracts).find((item) => item.id === id)!;
+      expect(contract.address.toLowerCase()).toBe(pin.address);
+      expect(contract.runtimeCodeHash).toBe(pin.codeHash);
+      expect(pin.codeHash).toBe(keccak256(code));
+    }
+    expect(deployed.policyHash).toBe(lock.vault.policyHash);
+    expect(lock.vault.firstWeek).toBe(deployed.firstWeekUnixSeconds);
+    expect(deployed.publisher).toBe(verifier.source.inputLog.publisher);
+    expect(deployed.rules.sha256).toBe(verifier.source.relay.rulesHash);
+    expect(verifier.source.relay.rulesUri).toBe(deployed.rules.uri);
+  });
+
+  test("an expected lock stays owner-controlled until live settings match, then refreshes without endorsing source data", async () => {
+    const f = umaFixture();
+    f.destinationState.guard = zeroAddress;
+    f.destinationState.fallback = addr(900);
+    f.destinationState.modules = [addr(901)];
+    let now = 1_800_000_000_000;
+    const status = createCustodyStatus(
+      () => verifyCustody(f.destination, f.expected, f.base),
+      () => now,
+    );
+    expect(await status()).toMatchObject({
+      ok: true,
+      report: { custody: "owner_controlled", allocation: "not_verified", holderOnly: false },
+    });
+    f.destinationState.guard = f.expected.lock!.guard.address;
+    f.destinationState.fallback = zeroAddress;
+    f.destinationState.modules = [f.expected.lock!.forwarder.address];
+    now += 30_000;
+    expect(await status()).toMatchObject({
+      ok: true,
+      report: {
+        custody: "matches_manifest",
+        allocation: "uma_ccip",
+        holderOnly: false,
+        safeHistory: "not_verified",
+        settlement: {
+          sourceAuthenticity: "not_verified",
+          challengeCoverage: "not_verified",
+          providerConfiguration: "trusted",
+        },
+      },
+    });
+  });
+
   test("checks both known releases and every immutable link at independently pinned blocks", async () => {
     const f = umaFixture();
     const report = await verifyCustody(f.destination, f.expected, f.base);

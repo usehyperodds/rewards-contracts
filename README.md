@@ -107,14 +107,15 @@ A matching report still returns `safeToApprove: false` and `sourceAuthenticity: 
 ```sh
 bun run check:custody -- \
   --rpc https://rpc.mainnet.chain.robinhood.com \
+  --base-rpc https://mainnet.base.org \
   --manifest deployments/robinhood-current.json
 ```
 
-The CLI only reads the supplied RPC. It prints a JSON report from one pinned block and exits nonzero when the full proposed configuration is absent or does not match. A nonzero exit is expected for the current `lock: null` manifest. The checker recognizes the optional quorum implementation and the UMA/CCIP implementation. An UMA manifest requires an explicit `--base-rpc` and verifies both chains, including the fixed publisher, oracle, routers, peer addresses, policy and 48-hour challenge window. Matching code still does not establish authentic allocations or complete Safe history.
+The CLI only reads the supplied RPC. It prints a JSON report from one pinned block and exits nonzero when the full proposed configuration is absent or does not match. A nonzero exit is expected while the Safe remains owner-controlled. The current manifest describes the expected deployed lock configuration; installing or publishing it does not activate that configuration onchain. The checker recognizes the optional quorum implementation and the UMA/CCIP implementation. An UMA manifest requires an explicit `--base-rpc` and verifies both chains, including the fixed publisher, oracle, routers, peer addresses, policy and 48-hour challenge window. Matching code still does not establish authentic allocations or complete Safe history.
 
 - [Current rewards Safe](https://robinhoodchain.blockscout.com/address/0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f)
 - [Current FeeSplitter](https://robinhoodchain.blockscout.com/address/0xd0a74e4e96797aa0174194d60e921937480ecab3)
-- [Current manifest](deployments/robinhood-current.json): deployed addresses and runtime hashes; `lock` is null.
+- [Expected custody manifest](deployments/robinhood-current.json): deployed addresses, runtime hashes and the reviewed lock configuration. Live chain checks must match before the checker reports `matches_manifest`; this is not a declaration that the lock is active.
 - [Recorded custody observation](deployments/robinhood-current-report.json): `owner_controlled` at the recorded block, not a live balance feed.
 
 Source publication and passing tests do not activate the mainnet lock. Activation evidence must include the final deployed addresses, verified code, locking transaction, current permissions and balances, and independently checkable reward settlement.

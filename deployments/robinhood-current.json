@@ -17,5 +17,60 @@
     "feeWallet": "0xc850b32cabcb375815cdbf8a9ee8ecf31ba98ddb",
     "poolId": "0xb79755cb5cef164013972d594563090186494b47319a0d2d266b357d8eab45db"
   },
-  "lock": null
+  "lock": {
+    "guard": {
+      "address": "0x27a1a84b0de29d3f8f7080230b02be20f8e56d81",
+      "codeHash": "0xba7a52d1aa8cd1cd1b6f8de1d0c9942dee55c1b72965aedbb9063d7129d99310"
+    },
+    "forwarder": {
+      "address": "0x5b1c6e8e15df0751380913e349bce713c0d80b41",
+      "codeHash": "0xf6c5beddab63cab36f3bce1d98f9adc6da34c93f38c3666a94f4e83ce23efcc7"
+    },
+    "vault": {
+      "address": "0xa274669dc2e94391976559233ff2810cae2c8545",
+      "codeHash": "0x459ae13451b1052578afe0f87b2e18e10ddce49ac9f2dc46699292ff8fa7eca6",
+      "verifier": {
+        "address": "0x8b83322f8e73dfc4ecaa3b612aee23c0e30e17e1",
+        "codeHash": "0xf6fb52e96ca0c6fa48e5180ae28b2a68289ce006d2538544eeed60edc1482718",
+        "model": "uma_ccip",
+        "router": {
+          "address": "0x06fc836cf9839b1cd891c440a0a45242da6ae1c9",
+          "codeHash": "0x4ad6df5ea5f8e87f5c16c490b3a38b8eca75d989a497e334aee60f22ee267a5b"
+        },
+        "source": {
+          "chainId": 8453,
+          "selector": "15971525489660198786",
+          "inputLog": {
+            "address": "0x2254572ab235c96934a81c2b3c0ebc7062931ceb",
+            "codeHash": "0xbf3d1b81db005d41edc3c8eb37b0d8f69d89a5e6270a2e60f4ed66ee03cd8763",
+            "publisher": "0x4bd127f1d6aa2f146ed8ef2436ff0c26dbd26d95"
+          },
+          "relay": {
+            "address": "0xb99f1ee0b1cf65a763619f1af6d78953307eab06",
+            "codeHash": "0x8723cf50f986f57152bdcaca3c10df5bde8b39bde0ff1c68adf1e4e462e8608b",
+            "oracle": {
+              "address": "0x2abf1bd76655de80edb3086114315eec75af500c",
+              "codeHash": "0xbccb103f43cfa45f1c79e947d7fa7ca578f7033c231c03c77c6aaf8084a06d37"
+            },
+            "currency": {
+              "address": "0x4200000000000000000000000000000000000006",
+              "codeHash": "0x8a3a1f6a9f9dce633117adee5b458245835a8645a8c8726a26382a4622508b1c"
+            },
+            "router": {
+              "address": "0x881e3a65b4d4a04dd529061dd0071cf975f58bcd",
+              "codeHash": "0x84e1ee17ea4d59bf1a00fab1e5b88b84c4c0248559955dd9d753a695549c7ffe"
+            },
+            "destinationSelector": "6180753054346818345",
+            "rulesHash": "0x893b0f34468fa866c086b4d0feefcaff71d772b686bc34ca3512355615cdc6a6",
+            "rulesUri": "https://raw.githubusercontent.com/usehyperodds/rewards-contracts/1660cf86ceada62d2c96f69f55f539fd76586c0d/deployments/reward-rules-v1.md",
+            "liveness": "172800",
+            "minimumBondWei": "110000000000000000",
+            "gasLimit": 200000
+          }
+        }
+      },
+      "policyHash": "0x83e49a75357124503f455e319d01b90140675b0340a53539ed7867e55d8820ad",
+      "firstWeek": "1796601600"
+    }
+  }
 }
