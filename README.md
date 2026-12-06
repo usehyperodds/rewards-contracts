@@ -2,13 +2,15 @@
 
 Public source, tests and read-only verification tools for holder rewards on Base (8453) and Robinhood Chain (4663).
 
-**Six production contracts are deployed and source-verified. The reward lock is not activated.** Current reward ETH remains in the owner-controlled Safe. The prospective input service and settlement monitor are deployed. CRE is not part of this deployment.
+**Six production contracts are deployed and source-verified. The reward lock is not activated.** Current reward ETH remains in the owner-controlled Safe. The service code and settlement monitor are deployed, but new input publishing is on hold while complete trading execution evidence is verified. CRE is not part of this deployment.
 
 [Deployment addresses, transactions and bytecode evidence](deployments/mainnet-uma-2026-12-06.json) · [Verified vault source](https://repo.sourcify.dev/4663/0xa274669dc2e94391976559233fF2810CaE2C8545).
 
-The [dated runtime checks](deployments/runtime-readiness-2026-12-06.json) show the input worker and settlement monitor operating, with the first prospective input week beginning 2026-12-07. Activation still requires completing the live UMA-to-CCIP test and the reviewed permanent Safe migration.
+The [dated runtime checks](deployments/runtime-readiness-2026-12-06.json) record earlier input-worker and monitor operation; they do not establish current publishing or source readiness. The pinned rules require complete official daily builder-fill exports. Missing exports remain an activation blocker and cannot be treated as zero trading activity.
 
 The [isolated mainnet test assertion](smoke-tests/2026-12-06/mainnet-assertion.json) is submitted. Its 48-hour UMA challenge window expires on **2026-12-08 at 02:05:55 UTC**. The test allocates zero rewards and uses separate contracts. [Pinned chain observations](smoke-tests/2026-12-06/mainnet-verification.json) confirm the pending assertion, separate challenge reserve, funded input publisher and unchanged production Safe. UMA finalization and Chainlink CCIP delivery remain pending.
+
+That deadline does not activate the production lock. Complete source evidence, the live UMA-to-CCIP test and the reviewed permanent Safe migration remain separate requirements. The legacy week of 2026-11-30 remains enabled for its normal **2026-12-07 06:00 UTC** run. With the observed zero accepted forecasts, the existing rules call for a fee split and rollover.
 
 The earlier UMA/CCIP deployment is retired before activation. Its Base relay `0x5d59fce739577c0d9fcd629621405badbe158f1f`, Robinhood verifier `0xb99f1ee0b1cf65a763619f1af6d78953307eab06` and vault `0x02144e77780d3cc608cb90bc3adaaea01dc5e37d` must not be used for production rewards. The current deployment record above replaces this stack and pins the retained source release and exact rules hash.
 
