@@ -8,6 +8,8 @@ Public source, tests and read-only verification tools for holder rewards on Base
 
 Activation still requires the live UMA-to-CCIP probe, operating input/monitoring services and the reviewed permanent Safe migration.
 
+The [isolated mainnet test assertion](smoke-tests/2026-12-06/mainnet-assertion.json) is submitted. Its 48-hour UMA challenge window expires on **2026-12-08 at 02:05:55 UTC**. The test allocates zero rewards and uses separate contracts. [Pinned chain observations](smoke-tests/2026-12-06/mainnet-verification.json) confirm the pending assertion, separate challenge reserve, funded input publisher and unchanged production Safe. UMA finalization and Chainlink CCIP delivery remain pending.
+
 The earlier UMA/CCIP deployment is retired before activation. Its Base relay `0x5d59fce739577c0d9fcd629621405badbe158f1f`, Robinhood verifier `0xb99f1ee0b1cf65a763619f1af6d78953307eab06` and vault `0x02144e77780d3cc608cb90bc3adaaea01dc5e37d` must not be used for production rewards. The current deployment record above replaces this stack and pins the retained source release and exact rules hash.
 
 ## Proposed custody
@@ -30,7 +32,7 @@ The current no-CRE candidate uses UMA on Base and CCIP approval messages to Robi
 - `RewardInputLog` commits the initial card, opaque signed forecasts and cutoff updates in public order. Every input must be revealed after the privacy window. The application publisher can censor or permanently halt new settlements, but cannot rewrite old entries. Inclusion windows prevent delayed transactions from recording expired forecasts.
 - The proposed production challenge period is 48 hours. Disputes can take longer. UMA governance, voters, external sources and CCIP remain explicit trust dependencies.
 
-The [no-CRE implementation plan](docs/optimistic-rewards.md) describes the remaining input-pipeline, watcher and activation work. These contracts are not deployed production services. CRE can later act as another checker, proposer or challenger without gaining a separate vault-approval path.
+The [no-CRE implementation plan](docs/optimistic-rewards.md) describes the remaining input-pipeline, watcher and activation work. The deployed contracts are not yet activated as the production reward system. CRE can later act as another checker, proposer or challenger without gaining a separate vault-approval path.
 
 The earlier CRE transport candidate remains available for review:
 

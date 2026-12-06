@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-06T02:09:38.376Z",
+  "status": "verified_pending_probe",
+  "scope": "Independent read-only public RPC observations of the isolated synthetic probe and unchanged production Safe; no signing or transaction submission.",
+  "blocks": {
+    "base": {
+      "chainId": 8453,
+      "number": "66662992",
+      "hash": "0x366a0451b8b1dc5c11e4eaa3dd89b0f658d14315ff649e48c5d1b0650a727be5",
+      "timestamp": "1796522974"
+    },
+    "robinhood": {
+      "chainId": 4663,
+      "number": "131114459",
+      "hash": "0x740548b34f7888f293ee909bab1588e81f15b440fc3f079899214abe59f88b6f",
+      "timestamp": "1796522973"
+    },
+    "finality": "recent canonical blocks, rechecked after all reads; not asserted finalized"
+  },
+  "assertion": {
+    "oracle": "0x2abf1bd76655de80edb3086114315eec75af500c",
+    "relay": "0xad937e1c4cfebda7bc9d563002cd590ef7e0b2f3",
+    "id": "0x95d0ec49996a7b4884fb68df9a1269a2abec004090c0e880925e7803df6810a9",
+    "proposalTransaction": "0x0f4379d51907bda31896059beb47b4bb68155115b459508023db5d07c660dcea",
+    "proposalBlock": {
+      "number": "66661898",
+      "hash": "0x510a3fadcf2112b03c0785141728f6965d920eac3c50d3b50306e4955ee5394a",
+      "timestamp": "1796522755"
+    },
+    "statement": "0x1a96791f791b470e40ed3d736b93ffab679337900ec9b6273aa246cd2003ff79",
+    "evidenceHash": "0x0372b90f652a8310c4cece4b9f8fc360f6dcaf69473e549e2cd8fcc2e4581860",
+    "evidenceUri": "https://raw.githubusercontent.com/usehyperodds/rewards-contracts/e24fb267728227618e7f22662d636d448c0bfd30/smoke-tests/2026-12-06/0x0372b90f652a8310c4cece4b9f8fc360f6dcaf69473e549e2cd8fcc2e4581860.json",
+    "assertedAt": "1796522755",
+    "expiresAt": "1796695555",
+    "expiresAtUtc": "2026-12-08T02:05:55.000Z",
+    "remainingSeconds": "172581",
+    "bondWei": "110000000000000000",
+    "disputer": "0x0000000000000000000000000000000000000000",
+    "settled": false,
+    "relayFinalized": false,
+    "relayAccepted": false
+  },
+  "operatingWallet": {
+    "address": "0x40721db38cdfabf25a77a5638f1add35d7e4159a",
+    "nonce": 10,
+    "wethBalanceWei": "110000000000000000",
+    "allowanceToProbeRelayWei": "0"
+  },
+  "probeRelayAllowanceToUmaWei": "0",
+  "publisher": {
+    "address": "0x4bd127f1d6aa2f146ed8ef2436ff0c26dbd26d95",
+    "balanceWei": "1000000000000000",
+    "nonce": 0,
+    "fundingTransaction": "0x5c8db31584fe82648814dcff5d05d8a5bd3c38d145d878b8859ddce46ffdeaa0",
+    "fundingBlock": {
+      "number": "66661912",
+      "hash": "0xb89066a7b8f701e7362b2a6b84432de3952a65bafe514d994c74b43d7a1faf96",
+      "timestamp": "1796522758"
+    }
+  },
+  "safe": {
+    "address": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f",
+    "nonce": "3",
+    "owners": [
+      "0x22b58ced579566dc45f235f24af482b0a4c980de",
+      "0xd2d1af3508d9d616d0ca2dfd3667ae72dd61af02",
+      "0xfaf9fe7d8f91dd19307ca744bf383f11590ec119"
+    ],
+    "threshold": "2",
+    "version": "1.4.1",
+    "singleton": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762",
+    "guard": "0x0000000000000000000000000000000000000000",
+    "fallback": "0xfd0732dc9e303f09fcef3a7388ad10a83459ec99",
+    "modules": [
+      "0xaa46724893dedd72658219405185fb0fc91e091c"
+    ],
+    "balanceWei": "1013621107684009439",
+    "baselineBlock": {
+      "number": "131067986",
+      "hash": "0x4f7a04d7dde2ed5ccf92dc15cfda65f654a8f0eec8b9285a4d4071ba1eea3a82",
+      "timestamp": "1796517836"
+    },
+    "eventScan": {
+      "fromBlock": "131067987",
+      "throughBlock": "131114459",
+      "ranges": 24,
+      "eventCount": 0
+    },
+    "custody": "owner_controlled"
+  },
+  "checks": {
+    "pinnedBlocksCanonical": true,
+    "expectedDeadline": true,
+    "undisputedUnsettled": true,
+    "expectedAssertion": true,
+    "proposalMatches": true,
+    "relayStillPending": true,
+    "walletReserveExactlyPoint11Weth": true,
+    "temporaryAllowancesZero": true,
+    "publisherFundingExact": true,
+    "safeSettingsUnchanged": true,
+    "safeBalanceUnchanged": true,
+    "safeCodeUnchanged": true,
+    "noSafeEventsSinceBaseline": true
+  },
+  "limitations": [
+    "The assertion is pending; no truthful resolution or destination CCIP delivery is implied.",
+    "The retained WETH is operating-wallet challenge capital, not proof that an independent challenger is monitoring or funded.",
+    "The production Safe remains owner controlled. This probe does not activate a reward lock or establish production input authenticity."
+  ]
+}

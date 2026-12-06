@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "kind": "isolated-zero-allocation-mainnet-test",
+  "status": "challenge-period-pending",
+  "productionRewardAuthority": false,
+  "productionSafeTouched": false,
+  "productionLockActive": false,
+  "probeVaultFunded": false,
+  "planHash": "0x8789e7c58490de545413476963e8ca64737e28db49c289af726b5c217b0c313c",
+  "chains": {
+    "origin": 8453,
+    "destination": 4663
+  },
+  "addresses": {
+    "relay": "0xad937E1c4Cfebda7bC9d563002cd590ef7E0b2f3",
+    "vault": "0x92F026eAD804d91f48f730E9Ee246975768837e3",
+    "publisher": "0x4bd127f1d6aa2f146ed8ef2436ff0c26dbd26d95"
+  },
+  "assertion": {
+    "id": "0x95d0ec49996a7b4884fb68df9a1269a2abec004090c0e880925e7803df6810a9",
+    "statement": "0x1a96791f791b470e40ed3d736b93ffab679337900ec9b6273aa246cd2003ff79",
+    "expiresAt": "1796695555",
+    "assertedAt": "1796522755",
+    "bondWei": "110000000000000000",
+    "evidenceHash": "0x0372b90f652a8310c4cece4b9f8fc360f6dcaf69473e549e2cd8fcc2e4581860",
+    "evidenceUri": "https://raw.githubusercontent.com/usehyperodds/rewards-contracts/e24fb267728227618e7f22662d636d448c0bfd30/smoke-tests/2026-12-06/0x0372b90f652a8310c4cece4b9f8fc360f6dcaf69473e549e2cd8fcc2e4581860.json",
+    "assertedAtUtc": "2026-12-06T02:05:55Z",
+    "expiresAtUtc": "2026-12-08T02:05:55Z"
+  },
+  "challengeReserveWei": "110000000000000000",
+  "operations": [
+    {
+      "id": "wrap",
+      "hash": "0x93fbef7b3d1e3cfed27e1ee626ed21e92753f2612ff92d0de968fb7b3e412dee",
+      "feeReserveWei": "1488406795944",
+      "extraFeeReserveWei": "1006194295944",
+      "receipt": {
+        "block": "66659483",
+        "blockHash": "0x9a5fe694d4f35f047a368502c21383304179648b3a0491c7bad242537636ab9e",
+        "gasUsed": "44866",
+        "gasPrice": "7500000",
+        "feePaidWei": "338037806245",
+        "assertion": null
+      }
+    },
+    {
+      "id": "approve",
+      "hash": "0x70339c729ed3f594b72f2fddabd1a5a00e2f7fdf5f00099a061cc45a8606d7bd",
+      "feeReserveWei": "1499369291044",
+      "extraFeeReserveWei": "1006656791044",
+      "receipt": {
+        "block": "66659754",
+        "blockHash": "0xd1547bc9b1f84435fc747562792d972032c3d00a6ec3e43c167cd8a18ef3567b",
+        "gasUsed": "46031",
+        "gasPrice": "7500000",
+        "feePaidWei": "346896697761",
+        "assertion": null
+      }
+    },
+    {
+      "id": "propose",
+      "hash": "0x0f4379d51907bda31896059beb47b4bb68155115b459508023db5d07c660dcea",
+      "feeReserveWei": "8990437025148",
+      "extraFeeReserveWei": "1023464525148",
+      "receipt": {
+        "block": "66661898",
+        "blockHash": "0x510a3fadcf2112b03c0785141728f6965d920eac3c50d3b50306e4955ee5394a",
+        "gasUsed": "803856",
+        "gasPrice": "7500000",
+        "feePaidWei": "6034759532989",
+        "assertion": {
+          "id": "0x95d0ec49996a7b4884fb68df9a1269a2abec004090c0e880925e7803df6810a9",
+          "statement": "0x1a96791f791b470e40ed3d736b93ffab679337900ec9b6273aa246cd2003ff79",
+          "expiresAt": "1796695555",
+          "assertedAt": "1796522755",
+          "bondWei": "110000000000000000",
+          "evidenceHash": "0x0372b90f652a8310c4cece4b9f8fc360f6dcaf69473e549e2cd8fcc2e4581860",
+          "evidenceUri": "https://raw.githubusercontent.com/usehyperodds/rewards-contracts/e24fb267728227618e7f22662d636d448c0bfd30/smoke-tests/2026-12-06/0x0372b90f652a8310c4cece4b9f8fc360f6dcaf69473e549e2cd8fcc2e4581860.json"
+        }
+      }
+    },
+    {
+      "id": "fundPublisher",
+      "hash": "0x5c8db31584fe82648814dcff5d05d8a5bd3c38d145d878b8859ddce46ffdeaa0",
+      "feeReserveWei": "1270978769568",
+      "extraFeeReserveWei": "1006359425568",
+      "receipt": {
+        "block": "66661912",
+        "blockHash": "0xb89066a7b8f701e7362b2a6b84432de3952a65bafe514d994c74b43d7a1faf96",
+        "gasUsed": "21000",
+        "gasPrice": "7517595",
+        "feePaidWei": "159459351392",
+        "assertion": null
+      }
+    }
+  ],
+  "completed": [
+    "Deployed and source-verified isolated test contracts",
+    "Published immutable synthetic zero-allocation evidence",
+    "Submitted bonded UMA assertion with a 48-hour challenge window",
+    "Reserved a separate matching challenge bond",
+    "Funded the production input publisher"
+  ],
+  "pending": [
+    "UMA challenge window expiration and accepted finalization",
+    "Chainlink CCIP dispatch and verified delivery to the isolated destination verifier",
+    "Zero-allocation settlement on the isolated vault",
+    "Final production readiness review and permanent Safe lock"
+  ],
+  "limits": [
+    "This synthetic test allocates no holder rewards.",
+    "An unchallenged assertion is accepted optimistically; this submission does not establish independent monitoring or authenticate production reward inputs.",
+    "No Chainlink CCIP message has been dispatched for this test yet.",
+    "Production reward ETH remains in the existing Safe."
+  ]
+}
