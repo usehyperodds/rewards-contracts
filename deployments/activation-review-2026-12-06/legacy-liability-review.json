@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "observedAt": "2026-12-06T01:33:24.991532+00:00",
+  "source": "read-only repeatable-read production database snapshot",
+  "weeks": [
+    {
+      "week": "2026-11-30",
+      "status": "open",
+      "hasScoredResult": false,
+      "hasRecordedPaymentTransactions": false
+    }
+  ],
+  "acceptedLineCount": 0,
+  "acceptedLinesAllWeeks": [],
+  "currentCardMarketCount": 10,
+  "currentCardAllSettled": true,
+  "latestAcceptanceClose": "2026-12-01T00:15:00+00:00",
+  "recordedRunOrLeaseCount": 0,
+  "indexCheckpoint": [
+    {
+      "key": "payout.index",
+      "value": {
+        "block": 131094042
+      },
+      "updated_at": "2026-12-06T01:32:25.127+00:00"
+    }
+  ],
+  "recordedRecipientLiabilityWei": "0",
+  "conclusion": "No accepted forecasts exist in any legacy week, all card acceptance windows have closed, and no pending legacy run or payment is recorded. Under the preserved eligibility rules, the recorded legacy recipient liability is zero. The current legacy week remains unscored until its scheduled close; accrued ETH remains unallocated holder reserve.",
+  "limitations": [
+    "Legacy forecast acceptance was database-only. This report trusts database completeness and does not claim cryptographic historical inclusion.",
+    "Refresh run/nonce state before irreversible lock. Compute the final legacy carryover at the actual week boundary."
+  ]
+}

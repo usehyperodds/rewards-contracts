@@ -1,0 +1,38 @@
+{
+  "chainId": 4663,
+  "checkpoint": {
+    "number": "131093337",
+    "hash": "0x9e98c7bd126fbc61557fa938db9cfc5dff4b4cb192d2f27667237dc5f721046e",
+    "timestamp": "1796520664"
+  },
+  "safe": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f",
+  "token": "0x91f1072a6c114753bab48432f064074e6f460000",
+  "splitter": "0xd0a74e4e96797aa0174194d60e921937480ecab3",
+  "hook": "0xba7401628167fbcd8f9db9f6ad2dda72ab41eacc",
+  "safeTokenWei": "0",
+  "splitterTokenWei": "0",
+  "hookOwedTokenWei": "0",
+  "hookOwedEthWei": "177292847818546327",
+  "config": {
+    "token": "0x91f1072a6c114753BAB48432f064074e6F460000",
+    "quote": "0x0000000000000000000000000000000000000000",
+    "locker": "0xe38bDB6FaD65E5E43CfE67F5d464137C137f9f4a",
+    "creator": "0xC850b32CaBCB375815CdbF8a9Ee8ecF31bA98ddB",
+    "contributor": "0x0000000000000000000000000000000000000000",
+    "launchpad": "0x8C43801Fe498B9C400F1D376198727Ecf8AfCAC6",
+    "treasury": "0x8d8B4FDF48D044C13e60c4d2251D24acC5efec7a",
+    "tradeFeeBps": "100",
+    "creatorFeeBps": "0",
+    "snipeMaxBps": "9900",
+    "snipeWindow": "3",
+    "registeredAt": "1795587595",
+    "launchedAt": "1795587595",
+    "creatorTaxBps": "200",
+    "creatorFeeRecipient": "0xd0A74E4E96797aa0174194D60E921937480ecab3",
+    "graduationQuote": "4019971830985915495"
+  },
+  "tokenFeeEvents": [],
+  "tokenFeeTotalWei": "0",
+  "tokenSplits": [],
+  "tokenSplitTotalToSafeWei": "0"
+}

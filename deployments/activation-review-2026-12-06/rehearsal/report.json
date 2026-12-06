@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "kind": "actual-safe-canonical-batch-local-fork-rehearsal",
+  "mainnetTransactionsSent": false,
+  "realPrivateKeysRead": false,
+  "realOwnerSignaturesCreated": false,
+  "chainId": 4663,
+  "rpcForkBlock": "131100596",
+  "evmBlockNumber": "26567944",
+  "blockNumberNote": "Robinhood/Arbitrum exposes an L1 block number to the EVM. The RPC fork block is the separate Robinhood block number.",
+  "safe": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f",
+  "safeNonceBefore": "3",
+  "safeNonceAfterLocalLock": "4",
+  "ownerThreshold": "2",
+  "safeTxHash": "0x6d9663092c3311630ce2710ccf9e35821af7478bfb827dbfb52323a5ec0e349b",
+  "batchDataKeccak256": "0xb2ecdc2fdd3326421e62d55dff464dc4a6f07a899e5028bb951287fa46bf49dd",
+  "multiSend": "0x9641d764fc13c8b624c04430c7356c1c7c8102e2",
+  "multiSendCodeHash": "0xecd5bd14a08c5d2122379900b2f272bdf107a7e92423c10dd5fe3254386c9939",
+  "expectedRuntimeHashes": {
+    "robinhood.verifier": "0xf6fb52e96ca0c6fa48e5180ae28b2a68289ce006d2538544eeed60edc1482718",
+    "robinhood.vault": "0x459ae13451b1052578afe0f87b2e18e10ddce49ac9f2dc46699292ff8fa7eca6",
+    "robinhood.guard": "0xba7a52d1aa8cd1cd1b6f8de1d0c9942dee55c1b72965aedbb9063d7129d99310",
+    "robinhood.forwarder": "0xf6c5beddab63cab36f3bce1d98f9adc6da34c93f38c3666a94f4e83ce23efcc7"
+  },
+  "passed": [
+    "testActualOwnersCannotWithdrawChangeConfigurationDelegateOrRefund",
+    "testAnyoneForwardsEntireActualSafeBalanceAndFutureEthOnlyToVault",
+    "testExactBatchOnActualSafePreservesEthAndOnlyFixedForwarder",
+    "testOldModuleCannotSpendAfterExactBatch"
+  ],
+  "failed": 0,
+  "skipped": 0,
+  "authorizationMethod": "Both real current owner addresses were impersonated only inside the local fork and called approveHash. The Safe used its standard approved-hash signature form. No private keys or mainnet signatures were used.",
+  "source": "test/ActualSafeFork.t.sol",
+  "sourceSha256": "0x6d05a6ab585d9846a30dc82fa31a7c5a3f258dd195c1cd12fd3d5bf6a78bcecf",
+  "command": "REWARDS_FORK_RPC=https://rpc.mainnet.chain.robinhood.com REWARDS_FORK_BLOCK=131100596 forge test --root <rehearsal-project> -vv",
+  "limits": [
+    "This is a local fork rehearsal, not a mainnet Safe locking transaction.",
+    "Current owner/module/nonce and deployed runtime checks must be repeated immediately before the real transaction.",
+    "Production UMA/CCIP smoke completion and prospective input/monitor operation remain separate activation gates.",
+    "Replaying this historical fork requires an RPC retaining that block state."
+  ],
+  "rpcForkBlockHash": "0xd0977a11939a29caf17ae9ee1433bb0d1d75a84f21d51b93d8167aaeea221bbb",
+  "rpcForkBlockTimestamp": "1796521462"
+}

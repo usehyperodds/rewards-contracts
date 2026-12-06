@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "chainId": 4663,
+  "observedAt": "2026-12-06T01:37:25.729Z",
+  "checkpoint": {
+    "number": "131096291",
+    "hash": "0x7f7290fc9d8cac7d68dda47c7d642b34e3f53ce6cbe3d929917b483b60238875",
+    "timestamp": "1796520992"
+  },
+  "graduation": {
+    "blockNumber": "125062210",
+    "logIndex": 0,
+    "transactionHash": "0x1e7058d1e26e460680c0bc6494083310099fdad8471b6347366edf8b5cf2d77c",
+    "blockHash": "0xdfff21e94474016e38addd94227975ed30a5b16a0173163e6ea6e0d07f28a3de"
+  },
+  "feeScope": "CreatorTaxCharged events strictly after canonical Graduated log through the pinned block, matching production payoutAccrual semantics; creator trade-fee share is currently zero.",
+  "feeTotalsByCurrencyAndRecipient": {
+    "0x0000000000000000000000000000000000000000:0xc850b32cabcb375815cdbf8a9ee8ecf31ba98ddb": "2027242215368018879",
+    "0x0000000000000000000000000000000000000000:0xd0a74e4e96797aa0174194d60e921937480ecab3": "177584610546517500"
+  },
+  "allPostGraduationCreatorTaxEthWei": "2204826825914536379",
+  "accruedHolderEthWei": "1102413412957268189",
+  "priorAdminTaxEthWei": "2027242215368018879",
+  "priorAdminHolderShareWei": "1013621107684009439",
+  "splitterTaxEthWei": "177584610546517500",
+  "splitterAccruedHolderShareWei": "88792305273258750",
+  "safeReceivedEthWei": "1013621107684009439",
+  "safeBalanceWei": "1013621107684009439",
+  "splitterBalanceWei": "0",
+  "splitterPaidToSafeEthWei": "0",
+  "hookOwedToSplitterEthWei": "177584610546517500",
+  "hookOwedToAdminEthWei": "0",
+  "holderEthIfSplitterClaimsNowWei": "88792305273258750",
+  "materializedPlusClaimableHolderEthWei": "1102413412957268189",
+  "unpaidLegacyRecipientLiabilityWei": "0",
+  "legacyBasis": "Read-only production snapshot at 2026-12-06T01:33:24.991532+00:00: one Nov30 week, zero accepted payout lines across all weeks, all10 card markets settled and latest acceptance closed Dec1 00:15UTC, no payout run/lease records; database completeness is trusted.",
+  "checks": {
+    "soleInitialAdminDepositMatchesPostGraduationAdminHolderShare": true,
+    "noUnexplainedSafeBalance": true,
+    "splitterOwedMatchesItsPostGraduationFees": true,
+    "noSplitPayments": true,
+    "noUnexpectedEthRecipients": true
+  },
+  "fundingTransactions": [
+    {
+      "hash": "0x0e55dc84c176d626034e5a9cbecff247a461b37b7a7952cba0b060e405b64d3c",
+      "blockNumber": "129298845",
+      "blockHash": "0x5f6dcf355a009bd3f43b0b5aaca84de0c4d0b9d6ae13532c89bab275d4e26030",
+      "timestamp": "1796332925",
+      "from": "0xc850b32cabcb375815cdbf8a9ee8ecf31ba98ddb",
+      "to": "0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f",
+      "valueWei": "1013621107684009439",
+      "input": "0x"
+    }
+  ],
+  "eventCounts": {
+    "taxes": 4085,
+    "postGraduationTaxes": 2600,
+    "graduations": 1,
+    "splits": 0,
+    "receives": 1
+  },
+  "eventsSha256": "0xf59eaef0b9b188ba91a9f63a6957bf32fb21b95ac0462af135f53e81a32c152f",
+  "limitations": [
+    "Current observations are not the final cutover reserve. Recompute at the exact legacy/prospective boundary and after any intervening split or forwarding.",
+    "The legacy database snapshot establishes recorded absence of recipients, not historical cryptographic inclusion.",
+    "This source retains all raw fee logs; public RPC completeness and chain canonicality remain assumptions.",
+    "Aggregate half-fee arithmetic floors, while each FeeSplitter payment sends the odd wei to Safe. Keep rounding differences explicit."
+  ]
+}
