@@ -6,7 +6,7 @@ import {RewardMessage} from "../src/RewardMessage.sol";
 import {TestCreForwarder} from "./RewardTransport.t.sol";
 
 interface TransportForkVm {
-    function createSelectFork(string calldata rpcUrl) external returns (uint256);
+    function createSelectFork(string calldata rpcUrl, uint256 blockNumber) external returns (uint256);
     function envOr(string calldata name, string calldata defaultValue) external returns (string memory);
     function skip(bool) external;
     function deal(address, uint256) external;
@@ -20,6 +20,8 @@ interface ObservedCcipRouter {
 /// @dev REWARDS_BASE_FORK_RPC enables a local fork; this never broadcasts a real message or transaction.
 contract RewardTransportForkTest {
     TransportForkVm private constant vm = TransportForkVm(address(uint160(uint256(keccak256("hevm cheat code")))));
+    /// @dev A pinned block, because load-balanced RPCs may not serve their newest head yet.
+    uint256 private constant BLOCK = 66_621_831;
     address private constant BASE_ROUTER = 0x881e3A65B4d4a04dD529061dd0071cf975F58bCD;
     uint64 private constant RH_SELECTOR = 6180753054346818345;
     bytes32 private constant POLICY = keccak256("fork-only-test-policy");
@@ -31,8 +33,8 @@ contract RewardTransportForkTest {
             vm.skip(true);
             return;
         }
-        vm.createSelectFork(rpcUrl);
-        require(block.chainid == 8453, "Base fork required");
+        vm.createSelectFork(rpcUrl, BLOCK);
+        require(block.chainid == 8453 && block.number == BLOCK, "pinned Base fork");
         require(ObservedCcipRouter(BASE_ROUTER).isChainSupported(RH_SELECTOR), "destination supported");
         require(ObservedCcipRouter(BASE_ROUTER).getOnRamp(RH_SELECTOR).code.length != 0, "onramp deployed");
         TestCreForwarder forwarder = new TestCreForwarder();
