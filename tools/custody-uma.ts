@@ -4,6 +4,7 @@ import rewards from "../artifacts/rewards.json";
 import type { CustodyCheck } from "./custody";
 import {
   custodyAddress as address,
+  CustodyConfigError,
   custodyCodeHash as commitment,
   custodyDeployment as deployment,
   releaseRuntime,
@@ -102,8 +103,11 @@ export async function verifyUmaCustody(
   destinationBlock: bigint,
 ) {
   const source = verifier.source;
-  if ((await base.getChainId()) !== source.chainId)
-    throw new Error("Base RPC chain does not match the manifest.");
+  const baseChainId = await base.getChainId();
+  if (baseChainId !== source.chainId)
+    throw new CustodyConfigError(
+      `Base RPC chain ${baseChainId} does not match the manifest's source chain ${source.chainId}.`,
+    );
   const block = await base.getBlock({ blockTag: "latest" });
   if (block.number === null || block.hash === null) throw new Error("Base RPC returned an unmined block.");
   const sourceBlock = block.number;

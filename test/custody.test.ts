@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   type Abi,
   type Address,
@@ -18,12 +21,14 @@ import published from "../deployments/robinhood-current.json";
 import {
   CUSTODY_ABI,
   type CustodyManifest,
+  type CustodyReport,
   custodyManifest,
   custodyRuntimes,
   quorumRuntime,
   verifyCustody,
 } from "../tools/custody";
-import { createCustodyStatus } from "../tools/custody-status";
+import { CustodyConfigError } from "../tools/custody-release";
+import { BASE_CUSTODY_LAG, createCustodyStatus, recentCustodyClient } from "../tools/custody-status";
 import { UMA_CUSTODY_SERVICES, type UmaVerifier, umaCustodyRuntimes } from "../tools/custody-uma";
 import safeRelease from "./fixtures/safe-1.4.1.json";
 
@@ -396,6 +401,7 @@ describe("public custody verification", () => {
     const f = fixture();
     f.state.chainId = 1;
     await expect(verifyCustody(f.client, f.expected)).rejects.toThrow("chain");
+    await expect(verifyCustody(f.client, f.expected)).rejects.toBeInstanceOf(CustodyConfigError);
     f.state.chainId = f.expected.chainId;
     f.state.reorg = true;
     await expect(verifyCustody(f.client, f.expected)).rejects.toThrow("block changed");
@@ -512,6 +518,90 @@ describe("public custody status cache", () => {
       );
       expect(await status()).toMatchObject({ ok: false, report: null, reason: "stale_block" });
     }
+  });
+});
+
+function headFixture() {
+  const state = { latest: 1000n as bigint | null, unavailable: false, hash: pad("0x01", { size: 32 }) };
+  const calls: { method: string; params: readonly unknown[] }[] = [];
+  const client = createPublicClient({
+    transport: custom(
+      {
+        async request({ method, params }) {
+          const args = (params ?? []) as readonly unknown[];
+          calls.push({ method, params: args });
+          if (method === "eth_getBlockByNumber") {
+            if (state.unavailable && args[0] !== "latest") throw new Error("unsupported block number");
+            return {
+              number: args[0] === "latest" ? (state.latest === null ? null : toHex(state.latest)) : args[0],
+              hash: state.hash,
+              timestamp: toHex(1_800_000_000),
+              gasLimit: "0x0",
+              gasUsed: "0x0",
+              difficulty: "0x0",
+              size: "0x0",
+              transactions: [],
+            };
+          }
+          if (method === "eth_getCode") {
+            if (args[1] !== toHex(744n)) throw new Error("unsupported block number");
+            return "0x6000";
+          }
+          throw new Error("Unexpected RPC method.");
+        },
+      },
+      { retryCount: 0 },
+    ),
+  });
+  return { client, calls, state };
+}
+
+describe("recent custody RPC checkpoint", () => {
+  test("reads state behind the advertised head and forwards canonical hash rechecks", async () => {
+    const f = headFixture();
+    const client = await recentCustodyClient(f.client);
+    const block = await client.getBlock({ blockTag: "latest" });
+    expect(block.number).toBe(744n);
+    expect(await client.getCode({ address: addr(1), blockNumber: block.number! })).toBe("0x6000");
+    f.state.latest = 1100n;
+    expect((await client.getBlock({ blockTag: "latest" })).number).toBe(744n);
+    f.state.hash = pad("0x02", { size: 32 });
+    expect((await client.getBlock({ blockNumber: block.number! })).hash).not.toBe(block.hash);
+    expect(f.calls.filter((call) => call.params[0] === "latest")).toHaveLength(1);
+  });
+
+  test("does not fall back to the unreadable head when the recent checkpoint fails", async () => {
+    const f = headFixture();
+    const client = await recentCustodyClient(f.client);
+    f.state.unavailable = true;
+    await expect(client.getBlock({ blockTag: "latest" })).rejects.toThrow("unsupported block number");
+    expect(f.calls.at(-1)?.params[0]).toBe(toHex(744n));
+  });
+
+  test("Base checkpoints sit a few blocks behind the head", async () => {
+    const f = headFixture();
+    const client = await recentCustodyClient(f.client, BASE_CUSTODY_LAG);
+    expect((await client.getBlock({ blockTag: "latest" })).number).toBe(1000n - BASE_CUSTODY_LAG);
+  });
+
+  test("refuses an unmined head and never requests a negative height", async () => {
+    const f = headFixture();
+    f.state.latest = null;
+    await expect(recentCustodyClient(f.client)).rejects.toThrow("unmined block");
+    f.state.latest = 12n;
+    const client = await recentCustodyClient(f.client);
+    expect((await client.getBlock({ blockTag: "latest" })).number).toBe(12n);
+  });
+
+  test("keeps the 120 second age limit for the recent checkpoint", async () => {
+    const f = headFixture();
+    const client = await recentCustodyClient(f.client);
+    const block = await client.getBlock({ blockTag: "latest" });
+    const status = createCustodyStatus(
+      async () => ({ block: { timestamp: String(block.timestamp) } }) as CustodyReport,
+      () => 1_800_000_121_000,
+    );
+    expect(await status()).toMatchObject({ ok: false, reason: "stale_block", report: null });
   });
 });
 
@@ -864,13 +954,18 @@ describe("UMA and CCIP custody verification", () => {
   test("requires an explicit Base client and refuses either chain reorg or wrong source chain", async () => {
     let f = umaFixture();
     await expect(verifyCustody(f.destination, f.expected)).rejects.toThrow("explicit Base");
+    await expect(verifyCustody(f.destination, f.expected)).rejects.toBeInstanceOf(CustodyConfigError);
     f = umaFixture();
     f.state.chainId = 1;
     await expect(verifyCustody(f.destination, f.expected, f.base)).rejects.toThrow("Base RPC chain");
+    await expect(verifyCustody(f.destination, f.expected, f.base)).rejects.toBeInstanceOf(CustodyConfigError);
     f = umaFixture();
     f.state.reorg = true;
     await expect(verifyCustody(f.destination, f.expected, f.base)).rejects.toThrow(
       "Base verification block changed",
+    );
+    await expect(verifyCustody(f.destination, f.expected, f.base)).rejects.not.toBeInstanceOf(
+      CustodyConfigError,
     );
     f = umaFixture();
     f.destinationState.reorg = true;
@@ -905,4 +1000,118 @@ describe("UMA and CCIP custody verification", () => {
     expect(failed.report).toBeNull();
     expect(JSON.stringify(failed)).not.toContain("SECRET");
   });
+});
+
+describe("custody CLI", () => {
+  const script = join(import.meta.dir, "../scripts/custody.ts");
+  const secret = "SECRET_RPC_CREDENTIAL";
+
+  async function cli(f: ReturnType<typeof umaFixture>, extra: (rpc: string, base: string) => string[]) {
+    const directory = await mkdtemp(join(tmpdir(), "custody-cli-"));
+    const calls: { chain: "base" | "rh"; method: string; params: unknown[] }[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const chain = new URL(request.url).pathname.startsWith("/base") ? "base" : "rh";
+        const client = chain === "base" ? f.base : f.destination;
+        const answer = async (call: { id: number; method: string; params?: unknown[] }) => {
+          calls.push({ chain, method: call.method, params: call.params ?? [] });
+          try {
+            const result = await client.request({ method: call.method, params: call.params } as Parameters<
+              typeof client.request
+            >[0]);
+            return { jsonrpc: "2.0", id: call.id, result };
+          } catch (error) {
+            return {
+              jsonrpc: "2.0",
+              id: call.id,
+              error: { code: -32000, message: (error as Error).message },
+            };
+          }
+        };
+        const body = await request.json();
+        return Response.json(Array.isArray(body) ? await Promise.all(body.map(answer)) : await answer(body));
+      },
+    });
+    try {
+      const manifestPath = join(directory, "manifest.json");
+      await writeFile(manifestPath, JSON.stringify(f.expected));
+      const args = extra(
+        `http://127.0.0.1:${server.port}/rh/${secret}`,
+        `http://127.0.0.1:${server.port}/base/${secret}`,
+      );
+      const child = Bun.spawn([process.execPath, script, "--manifest", manifestPath, ...args], {
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const [code, stdout, stderr] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      return { code, stdout, stderr, calls };
+    } finally {
+      server.stop(true);
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+
+  const both = (rpc: string, base: string) => ["--rpc", rpc, "--base-rpc", base];
+
+  test("exits 0 on a match and 1 with the report on stdout while custody is owner-controlled", async () => {
+    const f = umaFixture();
+    const matched = await cli(f, both);
+    expect(matched.code).toBe(0);
+    expect(JSON.parse(matched.stdout).custody).toBe("matches_manifest");
+    // The fixture's Base head is 456; reading it directly is what failed on load-balanced RPCs.
+    expect(
+      matched.calls.some(
+        (call) =>
+          call.chain === "base" &&
+          call.method === "eth_getBlockByNumber" &&
+          call.params[0] === toHex(456n - BASE_CUSTODY_LAG),
+      ),
+    ).toBe(true);
+    f.destinationState.guard = zeroAddress;
+    f.destinationState.fallback = addr(900);
+    f.destinationState.modules = [addr(901)];
+    const owned = await cli(f, both);
+    expect(owned.code).toBe(1);
+    expect(JSON.parse(owned.stdout).custody).toBe("owner_controlled");
+    expect(owned.stderr).toBe("");
+  }, 30_000);
+
+  test("exits 2 with the full reason for a missing Base RPC or a wrong chain", async () => {
+    const f = umaFixture();
+    const missing = await cli(f, (rpc) => ["--rpc", rpc]);
+    expect(missing.code).toBe(2);
+    expect(missing.stdout).toBe("");
+    expect(JSON.parse(missing.stderr).error).toContain("--base-rpc is required");
+    f.state.chainId = 1;
+    const wrong = await cli(f, both);
+    expect(wrong.code).toBe(2);
+    expect(JSON.parse(wrong.stderr).error).toBe(
+      "Base RPC chain 1 does not match the manifest's source chain 8453.",
+    );
+    expect(wrong.stderr).not.toContain(secret);
+  }, 30_000);
+
+  test("exits 3 on an RPC failure without printing the RPC URL or provider text", async () => {
+    const f = umaFixture();
+    f.state.outage = true;
+    const failed = await cli(f, both);
+    expect(failed.code).toBe(3);
+    expect(failed.stdout).toBe("");
+    expect(failed.stderr).not.toContain(secret);
+    expect(failed.stderr).not.toContain("127.0.0.1");
+    expect(JSON.parse(failed.stderr).error).toContain("an RPC read failed");
+  }, 30_000);
+
+  test("never echoes a bare argument, which may be a keyed URL", async () => {
+    const f = umaFixture();
+    const bare = await cli(f, (rpc) => [rpc]);
+    expect(bare.code).toBe(2);
+    expect(bare.stderr).not.toContain(secret);
+  }, 30_000);
 });

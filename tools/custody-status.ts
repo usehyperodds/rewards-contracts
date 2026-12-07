@@ -1,5 +1,5 @@
 const ROBINHOOD_CHAIN = { rpcUrl: "https://rpc.mainnet.chain.robinhood.com", explorerUrl: "https://robinhoodchain.blockscout.com" };
-import { createPublicClient, http } from "viem";
+import { createPublicClient, http, type PublicClient } from "viem";
 import current from "../deployments/robinhood-current.json";
 import { type CustodyReport, custodyManifest, verifyCustody } from "./custody";
 
@@ -61,7 +61,25 @@ export function createCustodyStatus(read: () => Promise<CustodyReport>, now: () 
   };
 }
 
-export const payoutCustodyStatus = createCustodyStatus(() => {
+/** Base serves blocks every 200 ms; its load-balanced RPCs can announce a head that some backends lack. */
+export const BASE_CUSTODY_LAG = 32n;
+
+export async function recentCustodyClient(client: PublicClient, lag = 256n): Promise<PublicClient> {
+  const latest = await client.getBlock({ blockTag: "latest" });
+  if (latest.number === null || latest.hash === null) throw new Error("RPC returned an unmined block.");
+  // Robinhood's latest header can precede state availability across RPC backends.
+  const blockNumber = latest.number > lag ? latest.number - lag : latest.number;
+  return new Proxy(client, {
+    get(target, key) {
+      if (key === "getBlock")
+        return (args: Parameters<PublicClient["getBlock"]>[0]) =>
+          client.getBlock(args?.blockTag === "latest" ? { blockNumber } : args);
+      return Reflect.get(target, key);
+    },
+  });
+}
+
+export const payoutCustodyStatus = createCustodyStatus(async () => {
   const client = createPublicClient({
     transport: http(ROBINHOOD_CHAIN.rpcUrl, {
       timeout: 4_000,
@@ -71,13 +89,16 @@ export const payoutCustodyStatus = createCustodyStatus(() => {
   });
   const base =
     manifest.lock?.vault.verifier.model === "uma_ccip"
-      ? createPublicClient({
-          transport: http("https://mainnet.base.org", {
-            timeout: 4_000,
-            retryCount: 0,
-            fetchOptions: { signal: AbortSignal.timeout(10_000) },
+      ? await recentCustodyClient(
+          createPublicClient({
+            transport: http("https://mainnet.base.org", {
+              timeout: 4_000,
+              retryCount: 0,
+              fetchOptions: { signal: AbortSignal.timeout(10_000) },
+            }),
           }),
-        })
+          BASE_CUSTODY_LAG,
+        )
       : undefined;
-  return verifyCustody(client, manifest, base);
+  return verifyCustody(await recentCustodyClient(client), manifest, base);
 });

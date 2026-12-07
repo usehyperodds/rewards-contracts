@@ -1,7 +1,7 @@
 {
   "version": 1,
   "observedAt": "2026-12-06T01:45:45.654Z",
-  "status": "contracts_deployed_lock_not_activated",
+  "status": "retired_before_activation",
   "rewardLockActive": false,
   "productionInputPipelineActive": false,
   "productionSafeTouched": false,
@@ -180,5 +180,6 @@
     "Challenge collateral must match the proposal bond, which can exceed the 0.11 WETH floor.",
     "The application publisher can censor inputs or halt settlement; UMA, external sources and CCIP remain trust dependencies.",
     "Source verification and tests are not an independent security audit."
-  ]
+  ],
+  "retiredReason": "Daily builder CSV files can omit later fills, so these rules were replaced by complete node-fill archives in mainnet-uma-2026-12-06.json. These contracts were not funded or activated."
 }

@@ -15,6 +15,11 @@ export const custodyCodeHash = custodyHash.refine(
 );
 export const custodyDeployment = z.strictObject({ address: custodyAddress, codeHash: custodyCodeHash });
 
+/** A manifest, argument or RPC choice that cannot work. Its message names no RPC URL. */
+export class CustodyConfigError extends Error {
+  override name = "CustodyConfigError";
+}
+
 interface RuntimeArtifact {
   deployedBytecode: string;
   immutables: Record<string, { start: number; length: number }[]>;

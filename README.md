@@ -113,7 +113,14 @@ bun run check:custody -- \
   --manifest deployments/robinhood-current.json
 ```
 
-The CLI only reads the supplied RPC. It prints a JSON report from one pinned block and exits nonzero when the full proposed configuration is absent or does not match. A nonzero exit is expected while the Safe remains owner-controlled. The current manifest describes the expected deployed lock configuration; installing or publishing it does not activate that configuration onchain. The checker recognizes the optional quorum implementation and the UMA/CCIP implementation. An UMA manifest requires an explicit `--base-rpc` and verifies both chains, including the fixed publisher, oracle, routers, peer addresses, policy and 48-hour challenge window. Matching code still does not establish authentic allocations or complete Safe history.
+The CLI only reads the supplied RPCs and prints a JSON report. It reads each chain at one block behind the newest, 256 blocks on Robinhood Chain and 32 on Base, because load-balanced RPCs can announce a head that some of their backends do not have yet. It fails if a block hash changes during the reads. The current manifest describes the expected deployed lock configuration; installing or publishing it does not activate that configuration onchain. The checker recognizes the optional quorum implementation and the UMA/CCIP implementation. `--base-rpc` is required when the manifest's verifier model is `uma_ccip`, as it is in the current manifest; the check then verifies both chains, including the fixed publisher, oracle, routers, peer addresses, policy and 48-hour challenge window. Matching code still does not establish authentic allocations or complete Safe history.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Custody matches the manifest. |
+| 1 | The check completed and custody does not match the manifest. The report is on stdout. This is the expected result while the Safe remains owner-controlled, with `custody` reading `owner_controlled`. |
+| 2 | Invalid arguments, manifest or RPC chain. The reason is on stderr. |
+| 3 | An RPC read failed or the chain changed during the reads. The message on stderr leaves out the RPC URL. Run it again or use another RPC. |
 
 - [Current rewards Safe](https://robinhoodchain.blockscout.com/address/0x6d3b1f3af426360e00ebab2c0e42b1b5392a947f)
 - [Current FeeSplitter](https://robinhoodchain.blockscout.com/address/0xd0a74e4e96797aa0174194d60e921937480ecab3)

@@ -3,6 +3,7 @@ import { z } from "zod";
 import rewards from "../artifacts/rewards.json";
 import {
   custodyAddress as address,
+  CustodyConfigError,
   custodyDeployment as deployment,
   custodyHash as hash,
   releaseRuntime,
@@ -279,10 +280,13 @@ export async function verifyCustody(
 ): Promise<CustodyReport> {
   const manifest = custodyManifest.parse(input);
   if (manifest.lock?.vault.verifier.model === "uma_ccip" && !baseClient)
-    throw new Error("An explicit Base client is required for UMA custody verification.");
+    throw new CustodyConfigError("An explicit Base client is required for UMA custody verification.");
   const runtimes = custodyRuntimes(manifest);
   const chainId = await client.getChainId();
-  if (chainId !== manifest.chainId) throw new Error("RPC chain does not match the manifest.");
+  if (chainId !== manifest.chainId)
+    throw new CustodyConfigError(
+      `RPC chain ${chainId} does not match the manifest's chain ${manifest.chainId}.`,
+    );
   const block = await client.getBlock({ blockTag: "latest" });
   if (block.number === null || block.hash === null) throw new Error("RPC returned an unmined block.");
   const blockNumber = block.number;
