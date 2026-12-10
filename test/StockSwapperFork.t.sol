@@ -7,7 +7,7 @@ import {RewardsVault} from "../src/RewardsVault.sol";
 import {StockSwapper} from "../src/StockSwapper.sol";
 
 interface SwapperForkVm {
-    function createSelectFork(string calldata rpcUrl, uint256 blockNumber) external returns (uint256);
+    function createSelectFork(string calldata rpcUrl) external returns (uint256);
     function envOr(string calldata name, string calldata defaultValue) external returns (string memory);
     function skip(bool skipTest) external;
     function deal(address account, uint256 balance) external;
@@ -38,6 +38,10 @@ interface ForkToken {
     function allowance(address owner, address spender) external view returns (uint256);
     function transfer(address to, uint256 amount) external returns (bool);
     function deposit() external payable;
+}
+
+interface ForkRouter {
+    function multicall(bytes[] calldata data) external payable returns (bytes[] memory);
 }
 
 interface ForkFactory {
@@ -71,40 +75,50 @@ contract AtomicBatch {
     }
 }
 
-/// A token in a real v3 pool whose payout tries to re-enter the swapper and records the answer.
-contract ReentrantPoolToken {
+contract PoolToken {
     mapping(address => uint256) public balanceOf;
-    StockSwapper public target;
-    bytes public answer;
 
     constructor(uint256 supply) {
         balanceOf[msg.sender] = supply;
     }
 
-    function arm(StockSwapper swapper) external {
-        target = swapper;
-    }
-
-    function transfer(address to, uint256 amount) external returns (bool) {
-        if (address(target) != address(0)) {
-            StockSwapper swapper = target;
-            target = StockSwapper(address(0));
-            bytes memory route = abi.encodePacked(address(swapper.weth()), uint24(3000), address(this));
-            (, answer) = address(swapper)
-                .call(abi.encodeCall(StockSwapper.swap, (address(this), route, 1, to, type(uint256).max)));
-        }
+    function transfer(address to, uint256 amount) public virtual returns (bool) {
         balanceOf[msg.sender] -= amount;
         balanceOf[to] += amount;
         return true;
     }
 }
 
+/// A token in a real v3 pool whose payout tries to re-enter the swapper and records the answer.
+contract ReentrantPoolToken is PoolToken {
+    StockSwapper public target;
+    bytes public answer;
+
+    constructor(uint256 supply) PoolToken(supply) {}
+
+    function arm(StockSwapper swapper) external {
+        target = swapper;
+    }
+
+    function transfer(address to, uint256 amount) public override returns (bool) {
+        if (address(target) != address(0)) {
+            StockSwapper swapper = target;
+            target = StockSwapper(address(0));
+            bytes memory route = abi.encodePacked(swapper.weth(), uint24(3000), address(this));
+            (, answer) = address(swapper)
+                .call(abi.encodeCall(StockSwapper.swap, (address(this), route, 1, to, type(uint256).max)));
+        }
+        return super.transfer(to, amount);
+    }
+}
+
 /// Claims a week from the live RewardsVault on a Robinhood Chain fork and buys real stock tokens with it.
-/// @dev Everything happens in the local fork. Holders are fresh keys: anvil's default accounts carry EIP-7702
-/// delegations on chain 4663. The settlement is delivered by pranking the verifier's CCIP router.
+/// @dev Everything happens in the local fork, at the RPC's latest block; pin one by pointing REWARDS_FORK_RPC at
+/// `anvil --fork-block-number`. Holders are fresh keys: anvil's default accounts carry EIP-7702 delegations on chain
+/// 4663. The settlement is delivered by pranking the verifier's CCIP router. Expected amounts come from QuoterV2 at
+/// the fork's state, so the test holds as prices move.
 contract StockSwapperForkTest {
     SwapperForkVm private constant vm = SwapperForkVm(address(uint160(uint256(keccak256("hevm cheat code")))));
-    uint256 private constant BLOCK = 134_748_302;
     address private constant ROUTER = 0xCaf681a66D020601342297493863E78C959E5cb2;
     address private constant QUOTER = 0x33e885eD0Ec9bF04EcfB19341582aADCb4c8A9E7;
     address private constant FACTORY = 0x1f7d7550B1b028f7571E69A784071F0205FD2EfA;
@@ -128,7 +142,8 @@ contract StockSwapperForkTest {
     uint256[4] private amounts = [uint256(0.05 ether), 0.03 ether, 0.02 ether, 0.04 ether];
     bytes32[2][4] private proofs;
     address[3] private stocks = [NVDA, TSLA, SPY];
-    ReentrantPoolToken private poolToken;
+    uint256 private routerEth;
+    uint256 private routerUsdg;
 
     function path(address token) private pure returns (bytes memory) {
         if (token == TSLA) return abi.encodePacked(WETH, uint24(100), USDG, uint24(500), TSLA);
@@ -151,11 +166,11 @@ contract StockSwapperForkTest {
             vm.skip(true);
             return;
         }
-        vm.createSelectFork(rpcUrl, BLOCK);
+        vm.createSelectFork(rpcUrl);
         require(block.chainid == 4663 && address(VAULT).codehash == VAULT_CODEHASH, "live vault on Robinhood Chain");
 
         swapper = new StockSwapper(ROUTER, SAFE);
-        require(address(swapper.weth()) == WETH, "router's WETH");
+        require(swapper.weth() == WETH, "router's WETH");
         address[] memory allowlist = new address[](3);
         (allowlist[0], allowlist[1], allowlist[2]) = (NVDA, TSLA, SPY);
         vm.prank(SAFE);
@@ -170,6 +185,8 @@ contract StockSwapperForkTest {
         }
         payees[3] = address(batch);
         settle(payees);
+        routerEth = ROUTER.balance;
+        routerUsdg = ForkToken(USDG).balanceOf(ROUTER);
     }
 
     function settle(address[4] memory payees) private {
@@ -188,7 +205,8 @@ contract StockSwapperForkTest {
         proofs[2] = [leaves[3], left];
         proofs[3] = [leaves[2], left];
 
-        vm.warp(uint256(week) + 7 days + 6 hours);
+        uint256 ended = uint256(week) + 7 days + 6 hours;
+        if (block.timestamp < ended) vm.warp(ended);
         ForkVerifier verifier = ForkVerifier(address(VAULT.verifier()));
         RewardMessage.Settlement memory settlement =
             RewardMessage.Settlement(block.chainid, address(VAULT), VAULT.policyHash(), week, root, total, INPUTS);
@@ -206,7 +224,7 @@ contract StockSwapperForkTest {
         vm.deal(funder, total);
         vm.prank(funder);
         (bool funded,) = address(VAULT).call{value: total}("");
-        require(funded && VAULT.available() == total, "vault funded");
+        require(funded && VAULT.available() >= total, "vault funded");
         VAULT.settle(week, root, total, INPUTS, "");
     }
 
@@ -224,6 +242,7 @@ contract StockSwapperForkTest {
         require(address(swapper).balance == 0, "swapper ETH");
         require(ForkToken(WETH).balanceOf(address(swapper)) == 0, "swapper WETH");
         require(ForkToken(WETH).allowance(address(swapper), ROUTER) == 0, "router allowance");
+        require(ROUTER.balance == routerEth && ForkToken(USDG).balanceOf(ROUTER) == routerUsdg, "router unchanged");
         address[5] memory tokens = [NVDA, TSLA, SPY, AAPL, USDG];
         for (uint256 i; i < tokens.length; ++i) {
             require(ForkToken(tokens[i]).balanceOf(address(swapper)) == 0, "swapper token");
@@ -293,19 +312,47 @@ contract StockSwapperForkTest {
         requireEmpty();
     }
 
-    function testReentryFromAPoolPayoutIsRefused() public {
-        ReentrantPoolToken evil = new ReentrantPoolToken(1_000 ether);
-        poolToken = evil;
-        address pool = ForkFactory(FACTORY).createPool(WETH, address(evil), 3000);
-        ForkPool(pool).initialize(2 ** 96);
+    function testEthParkedInTheRouterDoesNotBlockSwaps() public {
+        address parker = vm.addr(uint256(keccak256("stock-swapper fork parker")));
+        vm.deal(parker, 0.05 ether);
+        vm.prank(parker);
+        ForkRouter(ROUTER).multicall{value: 0.05 ether}(new bytes[](0));
+        routerEth = ROUTER.balance;
+
+        claim(0);
+        uint256 expected = quote(NVDA, amounts[0]);
+        vm.prank(holders[0]);
+        uint256 out = swapper.swap{value: amounts[0]}(NVDA, path(NVDA), expected, holders[0], block.timestamp);
+        require(out == expected && ROUTER.balance == routerEth, "parked ETH neither used nor blocking");
+        requireEmpty();
+    }
+
+    function testDryLaterPoolReverts() public {
+        PoolToken middle = new PoolToken(1_000 ether);
+        PoolToken stock = new PoolToken(1_000 ether);
         vm.deal(address(this), 1_000 ether);
         ForkToken(WETH).deposit{value: 1_000 ether}();
-        ForkPool(pool).mint(address(this), -887_220, 887_220, 100 ether, "");
+        pool(WETH, address(middle), -887_220, 887_220, 100 ether);
+        pool(address(middle), address(stock), -60, 60, 1e15);
+        allow(address(stock));
 
-        address[] memory allowlist = new address[](1);
-        allowlist[0] = address(evil);
-        vm.prank(SAFE);
-        swapper.setAllowed(allowlist, true);
+        claim(1);
+        bytes memory route = abi.encodePacked(WETH, uint24(3000), address(middle), uint24(3000), address(stock));
+        (uint256 quoted,,,) = ForkQuoter(QUOTER).quoteExactInput(route, amounts[1]);
+        require(quoted > 0, "the quote hides the shortfall");
+        vm.prank(holders[1]);
+        vm.expectRevert(StockSwapper.PartialFill.selector);
+        swapper.swap{value: amounts[1]}(address(stock), route, quoted, holders[1], block.timestamp);
+        require(middle.balanceOf(ROUTER) == 0 && holders[1].balance == amounts[1], "nothing stranded");
+        requireEmpty();
+    }
+
+    function testReentryFromAPoolPayoutIsRefused() public {
+        ReentrantPoolToken evil = new ReentrantPoolToken(1_000 ether);
+        vm.deal(address(this), 1_000 ether);
+        ForkToken(WETH).deposit{value: 1_000 ether}();
+        pool(WETH, address(evil), -887_220, 887_220, 100 ether);
+        allow(address(evil));
         evil.arm(swapper);
 
         claim(1);
@@ -318,14 +365,28 @@ contract StockSwapperForkTest {
             keccak256(evil.answer()) == keccak256(abi.encodeWithSelector(StockSwapper.ReentrantCall.selector)),
             "re-entry refused"
         );
-        require(out > 0 && evil.balanceOf(holder) == out, "outer swap completed");
-        require(ForkToken(WETH).balanceOf(address(swapper)) == 0 && evil.balanceOf(address(swapper)) == 0, "empty");
+        require(out > 0 && evil.balanceOf(holder) == out && evil.balanceOf(address(swapper)) == 0, "outer swap done");
         requireEmpty();
     }
 
-    function uniswapV3MintCallback(uint256 owed0, uint256 owed1, bytes calldata) external {
-        bool wethFirst = ForkPool(msg.sender).token0() == WETH;
-        ForkToken(WETH).transfer(msg.sender, wethFirst ? owed0 : owed1);
-        poolToken.transfer(msg.sender, wethFirst ? owed1 : owed0);
+    function allow(address token) private {
+        address[] memory allowlist = new address[](1);
+        allowlist[0] = token;
+        vm.prank(SAFE);
+        swapper.setAllowed(allowlist, true);
+    }
+
+    /// A fresh 0.3% pool at price 1, funded by this contract through the mint callback.
+    function pool(address a, address b, int24 lower, int24 upper, uint128 liquidity) private {
+        address created = ForkFactory(FACTORY).createPool(a, b, 3000);
+        ForkPool(created).initialize(2 ** 96);
+        ForkPool(created).mint(address(this), lower, upper, liquidity, abi.encode(a, b));
+    }
+
+    function uniswapV3MintCallback(uint256 owed0, uint256 owed1, bytes calldata data) external {
+        (address a, address b) = abi.decode(data, (address, address));
+        (address token0, address token1) = a < b ? (a, b) : (b, a);
+        ForkToken(token0).transfer(msg.sender, owed0);
+        ForkToken(token1).transfer(msg.sender, owed1);
     }
 }

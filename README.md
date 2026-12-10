@@ -50,6 +50,21 @@ The contracts have implementation tests and internal review, not an independent 
 
 The deployed relay pins [version 2 dispute rules](deployments/reward-rules-v2.md) at SHA-256 `0xafd569a548f91327355f23b96cae4cc8e21ddf013eef5c14527883eb4c134ace`. The [version 1 rules](deployments/reward-rules-v1.md) remain available for the retired deployment history.
 
+## Rewards as stock tokens
+
+`StockSwapper` lets a holder spend a claimed reward on a Robinhood stock token. The wallet sends the vault claim and the swap together, or as two transactions if it cannot batch. The vault and its claims are unchanged. The contract is not deployed yet.
+
+`swap(token, path, minOut, recipient, deadline)` wraps the ETH sent and sells all of it along a Uniswap v3 path through SwapRouter02. The last pool pays `token` directly to `recipient`. The call reverts unless:
+
+- the path starts at WETH and ends at `token`, and `token` is on the allowlist;
+- the whole amount sells (a pool that runs dry would leave WETH behind);
+- the recipient's balance rises by at least `minOut`, which must be above zero;
+- the deadline has not passed.
+
+The contract holds nothing between calls, has no upgrade path and no owner over funds. A fixed `admin`, set at deployment, adds and removes tokens with `setAllowed`, and every change emits `AllowlistUpdated`. The admin can also `sweep` ETH or tokens sent to the contract by mistake back to itself. Swaps never leave a balance, so a sweep only reaches such strays, and it cannot run during a swap.
+
+Robinhood can pause a stock token or block a wallet. A swap to a blocked recipient reverts, and in an atomic batch the claim reverts with it.
+
 ## Reproduce
 
 Use Foundry, Python 3 and Bun. Foundry installs Solidity 0.8.36 as configured. These commands do not use operator keys or broadcast transactions.
@@ -61,16 +76,16 @@ forge test --no-match-contract '.*ForkTest' -vv
 bun run test
 ```
 
-Fork tests operate only in local execution. Set `REWARDS_FORK_RPC` for the Safe tests on Robinhood and `REWARDS_BASE_FORK_RPC` for the actual Base router send test. Without the matching variable, that fork suite is skipped.
+Fork tests operate only in local execution. Set `REWARDS_FORK_RPC` for the Safe and stock swapper tests on Robinhood and `REWARDS_BASE_FORK_RPC` for the actual Base router send test. Without the matching variable, that fork suite is skipped.
 
 ```sh
 REWARDS_FORK_RPC=https://rpc.mainnet.chain.robinhood.com \
-  forge test --match-contract RewardsSafeForkTest -vv
+  forge test --match-contract '(RewardsSafe|StockSwapper)ForkTest' -vv
 REWARDS_BASE_FORK_RPC=https://mainnet.base.org \
   forge test --match-contract '(RewardTransport|OptimisticRewardRelay)ForkTest' -vv
 ```
 
-The Safe fork suite creates test Safes using the deployed factory and checks owner, module, delegatecall and refund paths. The UMA fork suite checks the current identifier/collateral and a real OOv3 assertion, challenge period, settlement and bond refund. It uses synthetic evidence and does not validate production reward inputs. The transport fork test submits a data-only message through the actual Base router on a local fork; it does not test real cross-chain delivery or a production CRE workflow. Local suites cover claims, reserve accounting, validator signatures, message authentication, domain separation, replay and fee handling.
+The stock swapper fork suite pins Robinhood Chain block 134748302, so its RPC must serve state at that block. It delivers a test settlement to the live vault through the verifier's CCIP router, claims it for fresh holders, buys NVDA, TSLA and SPY at the quoted amount and checks the refusals, including a re-entry attempt from a real pool. The Safe fork suite creates test Safes using the deployed factory and checks owner, module, delegatecall and refund paths. The UMA fork suite checks the current identifier/collateral and a real OOv3 assertion, challenge period, settlement and bond refund. It uses synthetic evidence and does not validate production reward inputs. The transport fork test submits a data-only message through the actual Base router on a local fork; it does not test real cross-chain delivery or a production CRE workflow. Local suites cover claims, reserve accounting, validator signatures, message authentication, domain separation, replay and fee handling.
 
 `artifacts/rewards-standard-input.json` is the Solidity standard JSON input for independent compilation and explorer verification. `artifacts/rewards.json` contains ABI, creation/runtime bytecode and immutable-reference offsets. `bash build.sh` regenerates both from the public source. The standalone checker additionally uses the fixed FeeSplitter runtime and its immutable offsets in `artifacts/fee-splitter-runtime.json`.
 
