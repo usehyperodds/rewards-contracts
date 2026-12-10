@@ -65,6 +65,15 @@ The contract holds nothing between calls, has no upgrade path and no owner over 
 
 Robinhood can pause a stock token or block a wallet. A swap to a blocked recipient reverts, and in an atomic batch the claim reverts with it.
 
+Set `minOut` from Uniswap's QuoterV2 for the exact path and amount, less the slippage the holder accepts. A quote alone does not show a pool running dry; the swap refuses that case itself. Uniswap's contracts on Robinhood Chain:
+
+| Contract | Address |
+| --- | --- |
+| SwapRouter02 | `0xcaf681a66d020601342297493863e78c959e5cb2` |
+| QuoterV2 | `0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7` |
+| UniswapV3Factory | `0x1f7d7550b1b028f7571e69a784071f0205fd2efa` |
+| WETH | `0x0bd7d308f8e1639fab988df18a8011f41eacad73` |
+
 ## Reproduce
 
 Use Foundry, Python 3 and Bun. Foundry installs Solidity 0.8.36 as configured. These commands do not use operator keys or broadcast transactions.
