@@ -135,7 +135,6 @@ contract StockSwapperForkTest {
     address private constant FACTORY = 0x1f7d7550B1b028f7571E69A784071F0205FD2EfA;
     address private constant WETH = 0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73;
     address private constant USDG = 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168;
-    address private constant SAFE = 0x6d3B1F3af426360E00eBAb2c0E42B1b5392a947f;
     RewardsVault private constant VAULT = RewardsVault(payable(0x76F831c33759508f5E703e3e5658C941eA332A85));
     bytes32 private constant VAULT_CODEHASH = 0x86a1a0747fdb1958941c1e37614b195f18dba10207b09b3deb781af087f365b9;
     address private constant NVDA = 0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC;
@@ -180,12 +179,10 @@ contract StockSwapperForkTest {
         vm.createSelectFork(rpcUrl);
         require(block.chainid == 4663 && address(VAULT).codehash == VAULT_CODEHASH, "live vault on Robinhood Chain");
 
-        swapper = new StockSwapper(ROUTER, SAFE);
-        require(swapper.weth() == WETH, "router's WETH");
         address[] memory allowlist = new address[](3);
         (allowlist[0], allowlist[1], allowlist[2]) = (NVDA, TSLA, SPY);
-        vm.prank(SAFE);
-        swapper.setAllowed(allowlist, true);
+        swapper = new StockSwapper(ROUTER, allowlist);
+        require(swapper.weth() == WETH, "router's WETH");
 
         batch = new AtomicBatch();
         address[4] memory payees;
@@ -354,7 +351,7 @@ contract StockSwapperForkTest {
         ForkToken(WETH).deposit{value: 1_000 ether}();
         pool(WETH, address(middle), -887_220, 887_220, 100 ether);
         pool(address(middle), address(stock), -60, 60, 1e15);
-        allow(address(stock));
+        allowOnly(address(stock));
 
         claim(1);
         bytes memory route = abi.encodePacked(WETH, uint24(3000), address(middle), uint24(3000), address(stock));
@@ -373,7 +370,7 @@ contract StockSwapperForkTest {
         // One-sided liquidity on the side a WETH buy moves into, so the pool runs dry part way.
         bool wethFirst = WETH < address(stock);
         pool(WETH, address(stock), wethFirst ? int24(-60) : int24(0), wethFirst ? int24(0) : int24(60), 1 ether);
-        allow(address(stock));
+        allowOnly(address(stock));
 
         claim(1);
         bytes memory route = abi.encodePacked(WETH, uint24(3000), address(stock));
@@ -390,7 +387,7 @@ contract StockSwapperForkTest {
         vm.deal(address(this), 1_000 ether);
         ForkToken(WETH).deposit{value: 1_000 ether}();
         pool(WETH, address(evil), -887_220, 887_220, 100 ether);
-        allow(address(evil));
+        allowOnly(address(evil));
         evil.arm(swapper);
 
         claim(1);
@@ -407,11 +404,11 @@ contract StockSwapperForkTest {
         requireNothingLeft();
     }
 
-    function allow(address token) private {
+    /// A fresh swapper whose list is only `token`; changing the list always means a new deployment.
+    function allowOnly(address token) private {
         address[] memory allowlist = new address[](1);
         allowlist[0] = token;
-        vm.prank(SAFE);
-        swapper.setAllowed(allowlist, true);
+        swapper = new StockSwapper(ROUTER, allowlist);
     }
 
     /// A fresh 0.3% pool at price 1, funded by this contract through the mint callback.

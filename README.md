@@ -66,7 +66,15 @@ The path is Uniswap's packed encoding: `abi.encodePacked(WETH, uint24 fee, token
 
 A successful swap emits `Swapped(payer, token, recipient, amountIn, amountOut)`, where `amountOut` is what the recipient received. Refusals are custom errors: `Expired`, `InvalidAmount` (no ETH sent), `InvalidMinOut`, `InvalidRecipient`, `TokenNotAllowed(token)`, `InvalidPath`, `PartialFill`, `InsufficientOutput(amountOut, minOut)` and `ReentrantCall`. If Robinhood has paused the token or blocked the recipient, the pool's payout fails and the swap reverts with Uniswap's `TF`. After `forge build`, the ABI is in `out/StockSwapper.sol/StockSwapper.json`.
 
-The constructor is `StockSwapper(router, admin)` and reads WETH from the router. The contract keeps no balance between calls and cannot be upgraded. Its `admin` is fixed at deployment. The admin edits the allowlist with `setAllowed(tokens, allowed)`, which refuses to add WETH or an address without code (`InvalidToken`), skips entries already in the requested state and emits `AllowlistUpdated` for each change. `sweep(token)` sends the admin any tokens that landed here by mistake, or with `address(0)` any ETH forced in, and emits `Swept`. It cannot run during a swap. Anyone else calling either gets `Unauthorized`. Plain ETH transfers revert.
+The constructor is `StockSwapper(router, tokens)`. It reads WETH from the router, allows exactly `tokens` and emits `TokenAllowed(token)` for each, in order. It reverts with `InvalidConfiguration` for a router without code or an empty list, `InvalidToken(token)` for an address without code or WETH, and `DuplicateToken(token)` for a repeat. The list never changes: there is no admin, no upgrade path and no way to move funds, so a different list means a new deployment. The contract keeps no balance between calls. Plain ETH transfers revert, and anything else sent to it by mistake stays there.
+
+`scripts/stock-swapper-deploy.ts` prints what a deployment would send. It reads the compiled contract from `out/`, takes the router and a JSON allowlist (sorted by symbol, checksummed addresses) and prints the constructor arguments, the creation and init code hashes and the allowlist's sha256. With `--rpc` it also simulates the creation on Robinhood Chain and prints the runtime code hash to compare with the deployed contract. It takes no key and sends no transaction.
+
+```sh
+forge build
+bun scripts/stock-swapper-deploy.ts --router 0xcaf681a66d020601342297493863e78c959e5cb2 \
+  --allowlist allowlist.json --sha256 <expected> --rpc https://rpc.mainnet.chain.robinhood.com
+```
 
 Contracts the swapper uses on Robinhood Chain:
 

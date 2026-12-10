@@ -15,30 +15,28 @@ interface ISwapRouter02 {
 
 interface IERC20 {
     function balanceOf(address account) external view returns (uint256);
-    function transfer(address to, uint256 amount) external returns (bool);
 }
 
 /// @notice Buys an allowlisted stock token with the ETH sent, along a caller-chosen Uniswap v3 path, for `recipient`.
 /// @dev Holds nothing between calls: the router wraps the ETH, the whole input must sell, and the last pool pays
-/// `recipient` directly. The admin curates the allowlist and can return stray transfers to itself; it cannot touch a
-/// swap.
+/// `recipient` directly. The allowlist is fixed at deployment and there is no admin; a different list means a new
+/// deployment.
 contract StockSwapper {
     ISwapRouter02 public immutable router;
     address public immutable weth;
-    address public immutable admin;
 
     mapping(address token => bool) public allowed;
 
     uint256 private entered;
 
+    event TokenAllowed(address indexed token);
     event Swapped(
         address indexed payer, address indexed token, address indexed recipient, uint256 amountIn, uint256 amountOut
     );
-    event AllowlistUpdated(address indexed token, bool allowed);
-    event Swept(address indexed token, uint256 amount);
 
     error InvalidConfiguration();
-    error Unauthorized();
+    error InvalidToken(address token);
+    error DuplicateToken(address token);
     error ReentrantCall();
     error Expired();
     error InvalidAmount();
@@ -48,16 +46,20 @@ contract StockSwapper {
     error InvalidPath();
     error InsufficientOutput(uint256 amountOut, uint256 minOut);
     error PartialFill();
-    error InvalidToken(address token);
-    error TransferFailed();
 
-    constructor(address router_, address admin_) {
-        if (router_.code.length == 0 || admin_ == address(0) || admin_ == address(this)) revert InvalidConfiguration();
+    constructor(address router_, address[] memory tokens) {
+        if (router_.code.length == 0 || tokens.length == 0) revert InvalidConfiguration();
         address weth_ = ISwapRouter02(router_).WETH9();
         if (weth_.code.length == 0) revert InvalidConfiguration();
         router = ISwapRouter02(router_);
         weth = weth_;
-        admin = admin_;
+        for (uint256 i; i < tokens.length; ++i) {
+            address token = tokens[i];
+            if (token.code.length == 0 || token == weth_) revert InvalidToken(token);
+            if (allowed[token]) revert DuplicateToken(token);
+            allowed[token] = true;
+            emit TokenAllowed(token);
+        }
     }
 
     modifier nonReentrant() {
@@ -65,11 +67,6 @@ contract StockSwapper {
         entered = 1;
         _;
         entered = 0;
-    }
-
-    modifier onlyAdmin() {
-        if (msg.sender != admin) revert Unauthorized();
-        _;
     }
 
     /// @param path Uniswap v3 packed path, WETH first and `token` last.
@@ -114,34 +111,5 @@ contract StockSwapper {
         amountOut = IERC20(token).balanceOf(recipient) - balanceBefore;
         if (amountOut < minOut) revert InsufficientOutput(amountOut, minOut);
         emit Swapped(msg.sender, token, recipient, msg.value, amountOut);
-    }
-
-    /// @notice Adds or removes tokens. Entries already in the requested state are skipped without an event.
-    function setAllowed(address[] calldata tokens, bool allowed_) external onlyAdmin {
-        for (uint256 i; i < tokens.length; ++i) {
-            address token = tokens[i];
-            if (allowed_ && (token.code.length == 0 || token == weth)) revert InvalidToken(token);
-            if (allowed[token] == allowed_) continue;
-            allowed[token] = allowed_;
-            emit AllowlistUpdated(token, allowed_);
-        }
-    }
-
-    /// @notice Returns a stray balance (address(0) for ETH) to the admin. Swaps never leave one, so this only
-    /// recovers what was sent here by mistake.
-    function sweep(address token) external nonReentrant onlyAdmin returns (uint256 amount) {
-        bool success;
-        bytes memory result;
-        if (token == address(0)) {
-            amount = address(this).balance;
-            (success,) = admin.call{value: amount}("");
-        } else {
-            amount = IERC20(token).balanceOf(address(this));
-            // Stray tokens need not return a bool from transfer.
-            (success, result) = token.call(abi.encodeCall(IERC20.transfer, (admin, amount)));
-            success = success && (result.length == 0 || abi.decode(result, (bool)));
-        }
-        if (!success) revert TransferFailed();
-        emit Swept(token, amount);
     }
 }
