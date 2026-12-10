@@ -42,6 +42,7 @@ contract StockSwapper {
     error ReentrantCall();
     error Expired();
     error InvalidAmount();
+    error InvalidMinOut();
     error InvalidRecipient();
     error TokenNotAllowed(address token);
     error InvalidPath();
@@ -80,7 +81,8 @@ contract StockSwapper {
         returns (uint256 amountOut)
     {
         if (block.timestamp > deadline) revert Expired();
-        if (msg.value == 0 || minOut == 0) revert InvalidAmount();
+        if (msg.value == 0) revert InvalidAmount();
+        if (minOut == 0) revert InvalidMinOut();
         // SwapRouter02 reads recipients 1 and 2 as its caller and itself; output left in the router is anyone's.
         if (uint160(recipient) <= 2 || recipient == address(this) || recipient == address(router)) {
             revert InvalidRecipient();
@@ -102,8 +104,9 @@ contract StockSwapper {
         uint256 balanceBefore = IERC20(token).balanceOf(recipient);
 
         // Paying with ETH rather than WETH: the router settles a WETH hop from its own ETH whenever it holds enough,
-        // so ETH parked there would otherwise leave our WETH unspent.
-        router.exactInput{value: msg.value}(ISwapRouter02.ExactInputParams(path, recipient, msg.value, minOut));
+        // so ETH parked there would otherwise leave our WETH unspent. The minimum is checked below on what the
+        // recipient actually received, which also gives callers the amounts instead of the router's bare string.
+        router.exactInput{value: msg.value}(ISwapRouter02.ExactInputParams(path, recipient, msg.value, 0));
 
         if (address(router).balance != held[0]) revert PartialFill();
         for (uint256 i = 1; i < hops; ++i) {

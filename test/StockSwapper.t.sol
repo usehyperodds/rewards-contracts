@@ -318,7 +318,7 @@ contract StockSwapperTest is SwapperFixture {
     function testRejectsZeroValueAndZeroMinimum() public {
         vm.expectRevert(StockSwapper.InvalidAmount.selector);
         swap(address(nvda), 0, 1);
-        vm.expectRevert(StockSwapper.InvalidAmount.selector);
+        vm.expectRevert(StockSwapper.InvalidMinOut.selector);
         swap(address(nvda), 1 ether, 0);
     }
 
@@ -373,8 +373,8 @@ contract StockSwapperTest is SwapperFixture {
         }
     }
 
-    function testMinimumIsPassedToTheRouter() public {
-        vm.expectRevert(bytes("Too little received"));
+    function testMinimumAboveOutputReverts() public {
+        vm.expectRevert(abi.encodeWithSelector(StockSwapper.InsufficientOutput.selector, 0.4 ether, 0.4 ether + 1));
         swap(address(nvda), 1 ether, 0.4 ether + 1);
     }
 

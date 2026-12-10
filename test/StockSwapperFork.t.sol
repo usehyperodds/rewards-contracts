@@ -283,7 +283,7 @@ contract StockSwapperForkTest {
         bytes32[] memory p = proof(3);
         bytes memory route = path(NVDA);
 
-        vm.expectRevert(bytes("Too little received"));
+        vm.expectRevert(abi.encodeWithSelector(StockSwapper.InsufficientOutput.selector, expected, expected + 1));
         batch.claimAndSwap(VAULT, week, amounts[3], p, swapper, NVDA, route, expected + 1);
 
         uint256 out = batch.claimAndSwap(VAULT, week, amounts[3], p, swapper, NVDA, route, expected);
@@ -303,7 +303,7 @@ contract StockSwapperForkTest {
         uint256 deadline = block.timestamp + 10 minutes;
         vm.startPrank(holder);
 
-        vm.expectRevert(bytes("Too little received"));
+        vm.expectRevert(abi.encodeWithSelector(StockSwapper.InsufficientOutput.selector, expected, expected + 1));
         swapper.swap{value: amount}(NVDA, toNvda, expected + 1, holder, deadline);
 
         vm.expectRevert(abi.encodeWithSelector(StockSwapper.TokenNotAllowed.selector, AAPL));
