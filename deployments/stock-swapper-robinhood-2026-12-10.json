@@ -1,0 +1,15 @@
+{
+  "contract": "StockSwapper",
+  "chainId": 4663,
+  "address": "0x0131A933AfD0d7f18f7923e4fa40485deCd2b9C1",
+  "transaction": "0x5fcbcdaee3c2bc92c4bf9c0ed8c8f9ffe1f9042b271e4f1946c69a2809598fb9",
+  "block": 134791645,
+  "deployer": "0xEf538F35fB4937E38C8805256AF0423EE6Ec9E7b",
+  "router": "0xCaf681a66D020601342297493863E78C959E5cb2",
+  "weth": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+  "allowlistSha256": "83912652113db7a3f54b728add99b9fcb18f3c08bbc372b750fe29c20cf997d4",
+  "allowlistTokens": 71,
+  "initCodeHash": "0x5f08c7abbde90b0e1f3b017fbf50c2fc262f1ad4ea3e28c468f0f806d95320c1",
+  "runtimeCodeHash": "0xc22dd5d7143d60670f6249fed317036d4e72d30151d80f0b576f6dee4e2827c6",
+  "sourcify": "https://sourcify.dev/server/v2/contract/4663/0x0131A933AfD0d7f18f7923e4fa40485deCd2b9C1"
+}
