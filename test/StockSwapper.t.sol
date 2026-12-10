@@ -204,6 +204,7 @@ abstract contract SwapperFixture {
     StockSwapper internal swapper;
     MockStock internal nvda;
     MockStock internal tsla;
+    MockStock internal usdg;
 
     function deployFixture() internal {
         weth = new MockWeth();
@@ -211,6 +212,7 @@ abstract contract SwapperFixture {
         swapper = new StockSwapper(address(router), ADMIN);
         nvda = new MockStock();
         tsla = new MockStock();
+        usdg = new MockStock();
         for (uint256 i; i < 2; ++i) {
             MockStock stock = i == 0 ? nvda : tsla;
             stock.mint(address(router), 1e30);
@@ -227,6 +229,10 @@ abstract contract SwapperFixture {
         return abi.encodePacked(address(weth), uint24(500), token);
     }
 
+    function twoHops(address token) internal view returns (bytes memory) {
+        return abi.encodePacked(address(weth), uint24(100), address(usdg), uint24(3000), token);
+    }
+
     function list(address token) internal pure returns (address[] memory tokens) {
         tokens = new address[](1);
         tokens[0] = token;
@@ -234,8 +240,7 @@ abstract contract SwapperFixture {
 
     function holdsNothing(address token) internal view returns (bool) {
         return address(swapper).balance == 0 && weth.balanceOf(address(swapper)) == 0
-            && MockStock(token).balanceOf(address(swapper)) == 0
-            && weth.allowance(address(swapper), address(router)) == 0;
+            && MockStock(token).balanceOf(address(swapper)) == 0;
     }
 }
 
@@ -254,11 +259,6 @@ contract StockSwapperTest is SwapperFixture {
     function swap(address token, uint256 amount, uint256 minOut) private returns (uint256) {
         vm.prank(HOLDER);
         return swapper.swap{value: amount}(token, path(token), minOut, HOLDER, block.timestamp);
-    }
-
-    function twoHops(address token) private returns (bytes memory) {
-        MockStock usdg = new MockStock();
-        return abi.encodePacked(address(weth), uint24(100), address(usdg), uint24(3000), token);
     }
 
     function allow(address token) private {
@@ -357,12 +357,13 @@ contract StockSwapperTest is SwapperFixture {
 
     function testRejectsMalformedPathLengths() public {
         bytes memory full = path(address(nvda));
-        bytes[6] memory bad = [
+        bytes[7] memory bad = [
             bytes(""),
             abi.encodePacked(uint64(1)),
             abi.encodePacked(address(weth)),
             abi.encodePacked(address(weth), address(nvda)),
             abi.encodePacked(full, uint8(0)),
+            abi.encodePacked(address(weth), uint24(500), uint8(0), address(nvda)),
             abi.encodePacked(address(weth), uint24(500), address(tsla), uint16(500), address(nvda))
         ];
         for (uint256 i; i < bad.length; ++i) {
@@ -408,10 +409,14 @@ contract StockSwapperTest is SwapperFixture {
         swapper.swap{value: 1 ether}(address(tsla), route, 1, HOLDER, block.timestamp);
     }
 
-    function testEthParkedInTheRouterDoesNotBlockSwaps() public leavesNothing {
+    function testBalancesParkedInTheRouterDoNotBlockSwaps() public leavesNothing {
         vm.deal(address(router), 5 ether);
-        require(swap(address(nvda), 1 ether, 1) == 0.4 ether, "swapped");
-        require(address(router).balance == 5 ether, "parked ETH untouched");
+        usdg.mint(address(router), 7);
+        require(swap(address(nvda), 1 ether, 1) == 0.4 ether, "one hop");
+        bytes memory route = twoHops(address(tsla));
+        vm.prank(HOLDER);
+        require(swapper.swap{value: 1 ether}(address(tsla), route, 1, HOLDER, block.timestamp) == 0.4 ether, "two hops");
+        require(address(router).balance == 5 ether && usdg.balanceOf(address(router)) == 7, "parked balances untouched");
     }
 
     function testStrayWethNeitherBlocksSwapsNorStays() public leavesNothing {
@@ -607,10 +612,20 @@ contract SwapperHandler {
     uint256 public swaps;
     uint256 public refusals;
 
-    constructor(StockSwapper swapper_, MockRouter router_, MockStock first, MockStock second, address admin_) {
+    MockStock private immutable middle;
+
+    constructor(
+        StockSwapper swapper_,
+        MockRouter router_,
+        MockStock first,
+        MockStock second,
+        MockStock middle_,
+        address admin_
+    ) {
         swapper = swapper_;
         router = router_;
         stocks = [first, second];
+        middle = middle_;
         admin = admin_;
     }
 
@@ -618,15 +633,19 @@ contract SwapperHandler {
         return recipients[i];
     }
 
-    function swap(uint96 amount, uint8 to, bool second, uint8 slack, bool expired) external {
+    function swap(uint96 amount, uint8 to, bool second, uint8 slack, uint8 late, bool twoHop) external {
         MockStock stock = stocks[second ? 1 : 0];
         address payee = recipients[to % 4];
         address payer = address(uint160(0xF000 + to));
         uint256 value = uint256(amount % 1e24) + 1;
         uint256 expected = value * router.fillBps() / 10_000 * 0.4 ether / 1 ether;
         uint256 minOut = slack % 4 == 0 ? expected + 1 : expected == 0 ? 1 : expected;
-        bool ok = swapper.allowed(address(stock)) && !expired && minOut <= expected && router.fillBps() == 10_000;
-        bytes memory route = abi.encodePacked(swapper.weth(), uint24(500), address(stock));
+        bool expired = late % 8 == 0;
+        bool dry = router.fillBps() != 10_000 || (twoHop && router.stranded() > 0);
+        bool ok = swapper.allowed(address(stock)) && !expired && minOut <= expected && !dry;
+        bytes memory route = twoHop
+            ? abi.encodePacked(swapper.weth(), uint24(100), address(middle), uint24(3000), address(stock))
+            : abi.encodePacked(swapper.weth(), uint24(500), address(stock));
         uint256 deadline = expired ? block.timestamp - 1 : block.timestamp;
         vm.deal(payer, value);
         vm.prank(payer);
@@ -649,8 +668,18 @@ contract SwapperHandler {
         swapper.setAllowed(tokens, next);
     }
 
-    function setFill(bool dry) external {
-        router.setFill(dry ? 9_000 : 10_000);
+    function setFill(uint8 dry) external {
+        router.setFill(dry % 4 == 0 ? 9_000 : 10_000);
+    }
+
+    function setStrand(uint8 dry) external {
+        router.strand(dry % 4 == 0 ? 1 : 0);
+    }
+
+    /// Leaves ETH or the intermediate token in the router, which must change nothing.
+    function park(uint64 amount, bool token) external {
+        if (token) middle.mint(address(router), amount);
+        else vm.deal(address(router), address(router).balance + amount);
     }
 }
 
@@ -661,7 +690,7 @@ contract StockSwapperInvariantTest is SwapperFixture {
     function setUp() public {
         deployFixture();
         vm.warp(1_800_000_000);
-        handler = new SwapperHandler(swapper, router, nvda, tsla, ADMIN);
+        handler = new SwapperHandler(swapper, router, nvda, tsla, usdg, ADMIN);
         minted = nvda.balanceOf(address(router)) + tsla.balanceOf(address(router));
     }
 

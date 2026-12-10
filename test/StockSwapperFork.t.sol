@@ -41,7 +41,18 @@ interface ForkToken {
 }
 
 interface ForkRouter {
+    struct ExactInputSingleParams {
+        address tokenIn;
+        address tokenOut;
+        uint24 fee;
+        address recipient;
+        uint256 amountIn;
+        uint256 amountOutMinimum;
+        uint160 sqrtPriceLimitX96;
+    }
+
     function multicall(bytes[] calldata data) external payable returns (bytes[] memory);
+    function exactInputSingle(ExactInputSingleParams calldata params) external payable returns (uint256);
 }
 
 interface ForkFactory {
@@ -308,18 +319,31 @@ contract StockSwapperForkTest {
         requireEmpty();
     }
 
-    function testEthParkedInTheRouterDoesNotBlockSwaps() public {
+    /// Anyone can leave ETH or USDG in the router; neither may block or feed a swap.
+    function testBalancesParkedInTheRouterDoNotBlockSwaps() public {
         address parker = vm.addr(uint256(keccak256("stock-swapper fork parker")));
-        vm.deal(parker, 0.05 ether);
-        vm.prank(parker);
+        vm.deal(parker, 0.06 ether);
+        vm.startPrank(parker);
         ForkRouter(ROUTER).multicall{value: 0.05 ether}(new bytes[](0));
+        ForkRouter(ROUTER).exactInputSingle{value: 0.01 ether}(
+            ForkRouter.ExactInputSingleParams(WETH, USDG, 100, ROUTER, 0.01 ether, 1, 0)
+        );
+        vm.stopPrank();
         routerEth = ROUTER.balance;
+        routerUsdg = ForkToken(USDG).balanceOf(ROUTER);
+        require(routerEth >= 0.05 ether && routerUsdg > 0, "parked");
 
         claim(0);
         uint256 expected = quote(NVDA, amounts[0]);
         vm.prank(holders[0]);
         uint256 out = swapper.swap{value: amounts[0]}(NVDA, path(NVDA), expected, holders[0], block.timestamp);
-        require(out == expected && ROUTER.balance == routerEth, "parked ETH neither used nor blocking");
+        require(out == expected, "one hop at the quote");
+
+        claim(1);
+        expected = quote(TSLA, amounts[1]);
+        vm.prank(holders[1]);
+        out = swapper.swap{value: amounts[1]}(TSLA, path(TSLA), expected, holders[1], block.timestamp);
+        require(out == expected, "two hops through USDG at the quote");
         requireEmpty();
     }
 
