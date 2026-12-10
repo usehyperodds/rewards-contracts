@@ -85,6 +85,44 @@ Contracts the swapper uses on Robinhood Chain:
 | UniswapV3Factory | `0x1f7d7550b1b028f7571e69a784071f0205fd2efa` |
 | WETH | `0x0bd7d308f8e1639fab988df18a8011f41eacad73` |
 
+## Stock settlement records
+
+`StockSettlementLog` keeps a public record, on Robinhood Chain, of how each HIP-4 stock market settled against Chainlink's price for that stock on the same chain. Hyperodds checks every settled market whose underlying has a Chainlink feed: it reads the feed's round in effect at the market's price time and compares that answer with the side HIP-4 settled to. For stock markets on a Robinhood Chain feed, it then writes the check here, once per market. It is not deployed yet.
+
+A record is one `Recorded` event:
+
+| Field | Meaning |
+| --- | --- |
+| `outcome` (indexed) | The HIP-4 outcome id. |
+| `symbol` (indexed) | The stock's ticker, ASCII and left-aligned in a `bytes32`: `bytes32("NVDA")`. |
+| `feed` (indexed) | The Chainlink proxy read on Robinhood Chain. |
+| `strike` | The market's strike, in the feed's units: `decimals()` places, like `answer`. Every Chainlink feed on Robinhood Chain has 8. |
+| `priceTime` | When the market's price was taken, in unix seconds. |
+| `side` | The side HIP-4 settled to: `0` Yes, `1` No. |
+| `roundId` | The round in effect at `priceTime`. Zero when the feed had none. |
+| `answer` | That round's answer, as `getRoundData` returns it. Zero when there is no round. |
+| `verdict` | `0` agrees, `1` other side, `2` too close to call, `3` not checkable. |
+
+The markets are "above" markets: Yes when the price at `priceTime` is above the strike. A verdict also allows for the gap between the feed and the price HIP-4 settles on, the feed's heartbeat and the market's hours, so an answer within that band of the strike is too close to call, and a price time well after the close is not checkable. The contract cannot see those inputs. It refuses only records that contradict themselves: an "agrees" or "other side" verdict that the answer and strike rule out, a round without a positive answer, or a missing round on any verdict but "not checkable".
+
+To check a record, read its round on the feed it names and compare:
+
+```sh
+cast call <feed> "getRoundData(uint80)(uint80,int256,uint256,uint256,uint80)" <roundId> \
+  --rpc-url https://rpc.mainnet.chain.robinhood.com
+```
+
+The answer must match, its `updatedAt` must be at or before `priceTime`, and the next round's `updatedAt` must be after it. Find a market's record with `eth_getLogs`, filtering on the log's address and the outcome id as the first topic. `recordedAt(outcome)` returns when it was recorded, or zero.
+
+Only the publisher fixed at deployment can write. A second record for an outcome reverts with `AlreadyRecorded(outcome)`. Other refusals: `Unauthorized`, `InvalidSymbol` (empty), `InvalidStrike` (zero or negative), `InvalidPriceTime` (zero or in the future), `InvalidFeed` (no code), `InvalidRound` and `VerdictContradicted`. There is no admin, upgrade path or way to change or remove a record, and the contract holds no funds. The publisher can stop writing or leave markets out; it cannot rewrite what is there.
+
+`scripts/stock-settlement-log-deploy.ts` prints the constructor arguments and code hashes for a given publisher. With `--rpc` it simulates the creation on Robinhood Chain and estimates the deployment and one record. It takes no key and sends no transaction.
+
+```sh
+forge build
+bun scripts/stock-settlement-log-deploy.ts --publisher <address> --rpc https://rpc.mainnet.chain.robinhood.com
+```
+
 ## Reproduce
 
 Use Foundry, Python 3 and Bun. Foundry installs Solidity 0.8.36 as configured. These commands do not use operator keys or broadcast transactions.
@@ -96,18 +134,18 @@ forge test --no-match-contract '.*ForkTest' -vv
 bun run test
 ```
 
-Fork tests operate only in local execution. Set `REWARDS_FORK_RPC` for the Safe and stock swapper tests on Robinhood and `REWARDS_BASE_FORK_RPC` for the actual Base router send test. Without the matching variable, that fork suite is skipped.
+Fork tests operate only in local execution. Set `REWARDS_FORK_RPC` for the Safe, stock swapper and stock settlement log tests on Robinhood and `REWARDS_BASE_FORK_RPC` for the actual Base router send test. Without the matching variable, that fork suite is skipped.
 
 ```sh
 REWARDS_FORK_RPC=https://rpc.mainnet.chain.robinhood.com \
-  forge test --match-contract '(RewardsSafe|StockSwapper)ForkTest' -vv
+  forge test --match-contract '(RewardsSafe|StockSwapper|StockSettlementLog)ForkTest' -vv
 REWARDS_BASE_FORK_RPC=https://mainnet.base.org \
   forge test --match-contract '(RewardTransport|OptimisticRewardRelay)ForkTest' -vv
 ```
 
 The Safe fork suite creates test Safes using the deployed factory and checks owner, module, delegatecall and refund paths. The UMA fork suite checks the current identifier/collateral and a real OOv3 assertion, challenge period, settlement and bond refund. It uses synthetic evidence and does not validate production reward inputs. The transport fork test submits a data-only message through the actual Base router on a local fork; it does not test real cross-chain delivery or a production CRE workflow. Local suites cover claims, reserve accounting, validator signatures, message authentication, domain separation, replay and fee handling.
 
-The stock swapper fork suite delivers a test settlement to the live vault through the verifier's CCIP router, claims it for fresh holders, buys NVDA, TSLA and SPY at the amounts QuoterV2 gives and checks refusals, including a reentry attempt from a real pool. It runs at the RPC's latest block. To pin a block, run `anvil --fork-url <rpc> --fork-block-number <n>` against an archive RPC and point `REWARDS_FORK_RPC` at it; the public endpoint keeps only recent state.
+The stock swapper fork suite delivers a test settlement to the live vault through the verifier's CCIP router, claims it for fresh holders, buys NVDA, TSLA and SPY at the amounts QuoterV2 gives and checks refusals, including a reentry attempt from a real pool. It runs at the RPC's latest block. The stock settlement log fork suite records two stock markets that settled on 10 Dec 2026 from a fresh publisher key, then reads each record's round back from the live Chainlink feed and checks the answer and that the round was in effect at the price time. To pin a block, run `anvil --fork-url <rpc> --fork-block-number <n>` against an archive RPC and point `REWARDS_FORK_RPC` at it; the public endpoint keeps only recent state.
 
 `artifacts/rewards-standard-input.json` is the Solidity standard JSON input for independent compilation and explorer verification. `artifacts/rewards.json` contains ABI, creation/runtime bytecode and immutable-reference offsets. `bash build.sh` regenerates both from the public source. The standalone checker additionally uses the fixed FeeSplitter runtime and its immutable offsets in `artifacts/fee-splitter-runtime.json`.
 
