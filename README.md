@@ -52,7 +52,7 @@ The deployed relay pins [version 2 dispute rules](deployments/reward-rules-v2.md
 
 ## Rewards as stock tokens
 
-`StockSwapper` lets a holder spend a claimed reward on a Robinhood stock token. A wallet calls `RewardsVault.claim`, which pays the week's ETH to the holder, then `StockSwapper.swap` with that amount, batching the two calls when it can. In an atomic batch a failed swap undoes the claim. `RewardsVault` is not modified. The swapper is not deployed yet.
+`StockSwapper` lets a holder spend a claimed reward on a Robinhood stock token. A wallet calls `RewardsVault.claim(week, holder, amount, proof)`, which pays the week's ETH to the holder, then `StockSwapper.swap` with that amount as value, batching the two calls when it can. The week, amount and proof come from the settled allocation; `tools/payout.ts` shows how proofs are built. In an atomic batch a failed swap undoes the claim. `RewardsVault` is not modified. The swapper is not deployed yet.
 
 `swap(token, path, minOut, recipient, deadline)` passes the ETH sent to SwapRouter02, which wraps it and sells all of it along a Uniswap v3 path. The last pool pays `token` directly to `recipient`. The call reverts unless:
 
@@ -62,13 +62,11 @@ The deployed relay pins [version 2 dispute rules](deployments/reward-rules-v2.md
 - the whole amount sells, since a pool that runs dry leaves ETH or an intermediate token in the router;
 - the recipient's balance rises by at least `minOut`, which must be above zero.
 
-The path is Uniswap's packed encoding: `abi.encodePacked(WETH, uint24 fee, token)` for one hop, with another `uint24 fee, address` pair for each further hop. Robinhood stock tokens have 18 decimals, and `minOut` is in those base units. Take it from QuoterV2's `quoteExactInput` for the exact path and amount, less the slippage the holder accepts. A quote does not show a pool running dry; the swap refuses that case itself. A hop through a pool that does not exist reverts without data.
+The path is Uniswap's packed encoding: `abi.encodePacked(WETH, uint24 fee, token)` for one hop, with another `uint24 fee, address` pair for each further hop. Robinhood stock tokens have 18 decimals, and `minOut` is in those base units. Take it from QuoterV2's `quoteExactInput` for the exact path and amount, less the slippage the holder accepts. `minOut` is the only price protection, so compare quotes across fee tiers and through USDG and use the best route: a thin pool fills at a poor price without reverting. `PartialFill` covers a different case, a pool that runs out of liquidity, which a quote does not reveal. A hop through a pool that does not exist reverts without data.
 
-A successful swap emits `Swapped(payer, token, recipient, amountIn, amountOut)`, where `amountOut` is what the recipient received. Refusals are custom errors: `Expired`, `InvalidAmount` (no ETH sent), `InvalidMinOut`, `InvalidRecipient`, `TokenNotAllowed(token)`, `InvalidPath`, `PartialFill` and `InsufficientOutput(amountOut, minOut)`. After `forge build`, the ABI is in `out/StockSwapper.sol/StockSwapper.json`.
+A successful swap emits `Swapped(payer, token, recipient, amountIn, amountOut)`, where `amountOut` is what the recipient received. Refusals are custom errors: `Expired`, `InvalidAmount` (no ETH sent), `InvalidMinOut`, `InvalidRecipient`, `TokenNotAllowed(token)`, `InvalidPath`, `PartialFill`, `InsufficientOutput(amountOut, minOut)` and `ReentrantCall`. If Robinhood has paused the token or blocked the recipient, the pool's payout fails and the swap reverts with Uniswap's `TF`. After `forge build`, the ABI is in `out/StockSwapper.sol/StockSwapper.json`.
 
-The contract keeps no balance between calls and cannot be upgraded. Its `admin` is fixed at deployment. The admin edits the allowlist with `setAllowed`, which refuses to add WETH or an address without code, skips entries already in the requested state and emits `AllowlistUpdated` for each change. `sweep` sends the admin any tokens, or forced-in ETH, that landed here by mistake. It cannot run during a swap. Plain ETH transfers revert.
-
-Robinhood can pause a stock token or block a wallet. A swap to a blocked recipient reverts.
+The constructor is `StockSwapper(router, admin)` and reads WETH from the router. The contract keeps no balance between calls and cannot be upgraded. Its `admin` is fixed at deployment. The admin edits the allowlist with `setAllowed(tokens, allowed)`, which refuses to add WETH or an address without code (`InvalidToken`), skips entries already in the requested state and emits `AllowlistUpdated` for each change. `sweep(token)` sends the admin any tokens that landed here by mistake, or with `address(0)` any ETH forced in, and emits `Swept`. It cannot run during a swap. Anyone else calling either gets `Unauthorized`. Plain ETH transfers revert.
 
 Contracts the swapper uses on Robinhood Chain:
 
