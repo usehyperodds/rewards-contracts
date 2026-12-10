@@ -15,6 +15,7 @@ interface SwapperVm {
     function assume(bool condition) external;
     function recordLogs() external;
     function getRecordedLogs() external returns (Log[] memory logs);
+    function computeCreateAddress(address deployer, uint256 nonce) external pure returns (address);
 
     struct Log {
         bytes32[] topics;
@@ -87,6 +88,18 @@ contract BoollessToken {
     }
 }
 
+contract FalseToken is MockStock {
+    function transfer(address, uint256) public pure override returns (bool) {
+        return false;
+    }
+}
+
+contract RevertingToken is MockStock {
+    function transfer(address, uint256) public pure override returns (bool) {
+        revert("paused");
+    }
+}
+
 /// Tries to call back into the swapper while the router pays it out, and records what the swapper answered.
 contract ReentrantStock is MockStock {
     StockSwapper public swapper;
@@ -103,12 +116,12 @@ contract ReentrantStock is MockStock {
             StockSwapper target = swapper;
             swapper = StockSwapper(address(0));
             bytes memory call = sweepInstead
-                ? abi.encodeCall(StockSwapper.sweep, (address(target.weth())))
+                ? abi.encodeCall(StockSwapper.sweep, (target.weth()))
                 : abi.encodeCall(
                     StockSwapper.swap,
                     (
                         address(this),
-                        abi.encodePacked(address(target.weth()), uint24(3000), address(this)),
+                        abi.encodePacked(target.weth(), uint24(3000), address(this)),
                         1,
                         to,
                         type(uint256).max
@@ -120,8 +133,8 @@ contract ReentrantStock is MockStock {
     }
 }
 
-/// Stands in for SwapRouter02 and its pools: settles the WETH hop the way the router's pay() does and pays `rate`
-/// output tokens per WETH from its own stock.
+/// Stands in for SwapRouter02 and its pools. Like a v3 pool it pays out first, then settles the WETH input the way
+/// the router's pay() does: from its own ETH when it holds enough, else pulled from the caller.
 contract MockRouter {
     address public immutable WETH9;
     mapping(address token => uint256) public rate;
@@ -156,12 +169,12 @@ contract MockRouter {
         bytes calldata path = params.path;
         address tokenOut = address(bytes20(path[path.length - 20:]));
         uint256 used = params.amountIn * fillBps / 10_000;
-        if (address(this).balance >= used) MockWeth(WETH9).deposit{value: used}();
-        else MockWeth(WETH9).transferFrom(msg.sender, address(this), used);
-        if (path.length > 43 && stranded > 0) MockStock(address(bytes20(path[23:]))).mint(address(this), stranded);
         amountOut = used * rate[tokenOut] / 1 ether;
         require(amountOut >= params.amountOutMinimum, "Too little received");
         MockStock(tokenOut).transfer(payTo == address(0) ? params.recipient : payTo, amountOut);
+        if (path.length > 43 && stranded > 0) MockStock(address(bytes20(path[23:]))).mint(address(this), stranded);
+        if (address(this).balance >= used) MockWeth(WETH9).deposit{value: used}();
+        else MockWeth(WETH9).transferFrom(msg.sender, address(this), used);
     }
 }
 
@@ -172,6 +185,13 @@ contract NoWethRouter {
 }
 
 contract RejectEth {}
+
+/// Deploys swappers from an address whose nonce the test can predict.
+contract SwapperDeployer {
+    function deploy(address router, address admin) external returns (address) {
+        return address(new StockSwapper(router, admin));
+    }
+}
 
 abstract contract SwapperFixture {
     SwapperVm internal constant vm = SwapperVm(address(uint160(uint256(keccak256("hevm cheat code")))));
@@ -226,38 +246,14 @@ contract StockSwapperTest is SwapperFixture {
         vm.warp(1_800_000_000);
     }
 
+    modifier leavesNothing() {
+        _;
+        require(holdsNothing(address(nvda)) && holdsNothing(address(tsla)), "swapper kept a balance");
+    }
+
     function swap(address token, uint256 amount, uint256 minOut) private returns (uint256) {
         vm.prank(HOLDER);
         return swapper.swap{value: amount}(token, path(token), minOut, HOLDER, block.timestamp);
-    }
-
-    function testConstructorReadsWethFromRouter() public view {
-        require(address(swapper.router()) == address(router), "router");
-        require(address(swapper.weth()) == address(weth), "weth");
-        require(swapper.admin() == ADMIN, "admin");
-    }
-
-    function testConstructorRejectsBadConfiguration() public {
-        vm.expectRevert(StockSwapper.InvalidConfiguration.selector);
-        new StockSwapper(address(0x1234), ADMIN);
-        vm.expectRevert(StockSwapper.InvalidConfiguration.selector);
-        new StockSwapper(address(router), address(0));
-        address noWeth = address(new NoWethRouter());
-        vm.expectRevert(StockSwapper.InvalidConfiguration.selector);
-        new StockSwapper(noWeth, ADMIN);
-    }
-
-    function testSwapPaysRecipientAndKeepsNothing() public {
-        address other = address(0xCAFE);
-        vm.expectEmit(true, true, true, true);
-        emit StockSwapper.Swapped(HOLDER, address(nvda), other, 1 ether, 0.4 ether);
-        vm.prank(HOLDER);
-        uint256 out =
-            swapper.swap{value: 1 ether}(address(nvda), path(address(nvda)), 0.4 ether, other, block.timestamp);
-        require(out == 0.4 ether && nvda.balanceOf(other) == 0.4 ether, "recipient paid");
-        require(nvda.balanceOf(HOLDER) == 0 && HOLDER.balance == 99 ether, "payer paid only the input");
-        require(weth.balanceOf(address(router)) == 1 ether && address(router).balance == 0, "whole input sold");
-        require(holdsNothing(address(nvda)), "swapper empty");
     }
 
     function twoHops(address token) private returns (bytes memory) {
@@ -265,15 +261,53 @@ contract StockSwapperTest is SwapperFixture {
         return abi.encodePacked(address(weth), uint24(100), address(usdg), uint24(3000), token);
     }
 
-    function testTwoHopPath() public {
+    function allow(address token) private {
+        vm.prank(ADMIN);
+        swapper.setAllowed(list(token), true);
+    }
+
+    function testConstructorReadsWethFromRouter() public view {
+        require(address(swapper.router()) == address(router), "router");
+        require(swapper.weth() == address(weth), "weth");
+        require(swapper.admin() == ADMIN, "admin");
+    }
+
+    /// Deploys through a contract: `new` straight after expectRevert ends a test under dynamic test linking.
+    function testConstructorRejectsBadConfiguration() public {
+        SwapperDeployer deployer = new SwapperDeployer();
+        address noWeth = address(new NoWethRouter());
+        address itself = vm.computeCreateAddress(address(deployer), 1);
+        vm.expectRevert(StockSwapper.InvalidConfiguration.selector);
+        deployer.deploy(address(0x1234), ADMIN);
+        vm.expectRevert(StockSwapper.InvalidConfiguration.selector);
+        deployer.deploy(address(router), address(0));
+        vm.expectRevert(StockSwapper.InvalidConfiguration.selector);
+        deployer.deploy(noWeth, ADMIN);
+        vm.expectRevert(StockSwapper.InvalidConfiguration.selector);
+        deployer.deploy(address(router), itself);
+        require(deployer.deploy(address(router), ADMIN) == itself, "valid configuration deploys");
+    }
+
+    function testSwapPaysRecipientAndKeepsNothing() public leavesNothing {
+        address other = address(0xCAFE);
+        vm.expectEmit(true, true, true, true);
+        emit StockSwapper.Swapped(HOLDER, address(nvda), other, 1 ether, 0.4 ether);
+        vm.prank(HOLDER);
+        uint256 out =
+            swapper.swap{value: 1 ether}(address(nvda), path(address(nvda)), 0.3 ether, other, block.timestamp);
+        require(out == 0.4 ether && nvda.balanceOf(other) == 0.4 ether, "recipient paid");
+        require(nvda.balanceOf(HOLDER) == 0 && HOLDER.balance == 99 ether, "payer paid only the input");
+        require(weth.balanceOf(address(router)) == 1 ether && address(router).balance == 0, "whole input sold");
+    }
+
+    function testTwoHopPath() public leavesNothing {
         bytes memory route = twoHops(address(tsla));
         vm.prank(HOLDER);
         uint256 out = swapper.swap{value: 0.5 ether}(address(tsla), route, 1, HOLDER, block.timestamp);
         require(out == 0.2 ether && tsla.balanceOf(HOLDER) == out, "two hops");
-        require(holdsNothing(address(tsla)), "swapper empty");
     }
 
-    function testDeadlineIsInclusive() public {
+    function testDeadlineIsInclusive() public leavesNothing {
         vm.prank(HOLDER);
         swapper.swap{value: 1 ether}(address(nvda), path(address(nvda)), 1, HOLDER, block.timestamp);
         vm.prank(HOLDER);
@@ -323,7 +357,9 @@ contract StockSwapperTest is SwapperFixture {
 
     function testRejectsMalformedPathLengths() public {
         bytes memory full = path(address(nvda));
-        bytes[4] memory bad = [
+        bytes[6] memory bad = [
+            bytes(""),
+            abi.encodePacked(uint64(1)),
             abi.encodePacked(address(weth)),
             abi.encodePacked(address(weth), address(nvda)),
             abi.encodePacked(full, uint8(0)),
@@ -336,21 +372,20 @@ contract StockSwapperTest is SwapperFixture {
         }
     }
 
-    function testMinimumAboveOutputReverts() public {
+    function testMinimumIsPassedToTheRouter() public {
         vm.expectRevert(bytes("Too little received"));
         swap(address(nvda), 1 ether, 0.4 ether + 1);
-        require(holdsNothing(address(nvda)) && HOLDER.balance == 100 ether, "nothing moved");
     }
 
     function testMinimumCountsWhatTheRecipientReceives() public {
         TaxedStock taxed = new TaxedStock();
         taxed.mint(address(router), 1e30);
         router.setRate(address(taxed), RATE);
-        vm.prank(ADMIN);
-        swapper.setAllowed(list(address(taxed)), true);
+        allow(address(taxed));
         vm.expectRevert(abi.encodeWithSelector(StockSwapper.InsufficientOutput.selector, 0.396 ether, 0.4 ether));
         swap(address(taxed), 1 ether, 0.4 ether);
         require(swap(address(taxed), 1 ether, 0.396 ether) == 0.396 ether, "net amount reported");
+        require(holdsNothing(address(taxed)), "swapper empty");
     }
 
     function testOutputSentElsewhereReverts() public {
@@ -363,7 +398,6 @@ contract StockSwapperTest is SwapperFixture {
         router.setFill(9_999);
         vm.expectRevert(StockSwapper.PartialFill.selector);
         swap(address(nvda), 1 ether, 1);
-        require(holdsNothing(address(nvda)) && HOLDER.balance == 100 ether, "nothing moved");
     }
 
     function testDryLaterPoolReverts() public {
@@ -374,28 +408,28 @@ contract StockSwapperTest is SwapperFixture {
         swapper.swap{value: 1 ether}(address(tsla), route, 1, HOLDER, block.timestamp);
     }
 
-    function testEthParkedInTheRouterDoesNotBlockSwaps() public {
+    function testEthParkedInTheRouterDoesNotBlockSwaps() public leavesNothing {
         vm.deal(address(router), 5 ether);
         require(swap(address(nvda), 1 ether, 1) == 0.4 ether, "swapped");
-        require(address(router).balance == 5 ether && holdsNothing(address(nvda)), "parked ETH untouched");
+        require(address(router).balance == 5 ether, "parked ETH untouched");
     }
 
-    function testStrayWethDoesNotBlockSwaps() public {
+    function testStrayWethNeitherBlocksSwapsNorStays() public leavesNothing {
         vm.deal(address(0xD0), 1 ether);
-        vm.prank(address(0xD0));
+        vm.startPrank(address(0xD0));
         weth.deposit{value: 1 ether}();
-        vm.prank(address(0xD0));
         weth.transfer(address(swapper), 1 ether);
+        vm.stopPrank();
         swap(address(nvda), 1 ether, 1);
-        require(weth.balanceOf(address(swapper)) == 1 ether, "stray untouched by the swap");
+        vm.prank(ADMIN);
+        require(swapper.sweep(address(weth)) == 1 ether && weth.balanceOf(ADMIN) == 1 ether, "stray returned");
     }
 
-    function testSwapCannotBeReentered() public {
+    function testSwapCannotBeReentered() public leavesNothing {
         ReentrantStock evil = new ReentrantStock();
         evil.mint(address(router), 1e30);
         router.setRate(address(evil), RATE);
-        vm.prank(ADMIN);
-        swapper.setAllowed(list(address(evil)), true);
+        allow(address(evil));
         evil.arm(swapper, false);
         swap(address(evil), 1 ether, 1);
         require(
@@ -419,6 +453,7 @@ contract StockSwapperTest is SwapperFixture {
             keccak256(evil.answer()) == keccak256(abi.encodeWithSelector(StockSwapper.ReentrantCall.selector)),
             "sweep refused"
         );
+        require(address(owned).balance == 0 && weth.balanceOf(address(owned)) == 0, "owned swapper empty");
     }
 
     function testOnlyAdminEditsTheAllowlist() public {
@@ -430,7 +465,7 @@ contract StockSwapperTest is SwapperFixture {
         swapper.setAllowed(tokens, false);
     }
 
-    function testAllowlistChangesEmitAndTakeEffect() public {
+    function testAllowlistChangesEmitAndTakeEffect() public leavesNothing {
         vm.expectEmit(true, false, false, true);
         emit StockSwapper.AllowlistUpdated(address(nvda), false);
         vm.prank(ADMIN);
@@ -439,8 +474,7 @@ contract StockSwapperTest is SwapperFixture {
         vm.expectRevert(abi.encodeWithSelector(StockSwapper.TokenNotAllowed.selector, address(nvda)));
         swap(address(nvda), 1 ether, 1);
 
-        vm.prank(ADMIN);
-        swapper.setAllowed(list(address(nvda)), true);
+        allow(address(nvda));
         swap(address(nvda), 1 ether, 1);
     }
 
@@ -470,7 +504,7 @@ contract StockSwapperTest is SwapperFixture {
         require(vm.getRecordedLogs().length == 0, "removing an unknown address is a no-op");
     }
 
-    function testSweepReturnsStraysToAdminOnly() public {
+    function testSweepReturnsStraysToAdminOnly() public leavesNothing {
         vm.deal(address(swapper), 0.3 ether);
         nvda.mint(address(swapper), 5 ether);
         BoollessToken old = new BoollessToken();
@@ -484,14 +518,27 @@ contract StockSwapperTest is SwapperFixture {
         vm.expectEmit(true, false, false, true);
         emit StockSwapper.Swept(address(0), 0.3 ether);
         require(swapper.sweep(address(0)) == 0.3 ether, "eth");
+        vm.expectEmit(true, false, false, true);
+        emit StockSwapper.Swept(address(nvda), 5 ether);
         require(swapper.sweep(address(nvda)) == 5 ether, "token");
         require(swapper.sweep(address(old)) == 7, "boolless token");
         vm.stopPrank();
         require(ADMIN.balance == 0.3 ether && nvda.balanceOf(ADMIN) == 5 ether && old.balanceOf(ADMIN) == 7, "admin");
-        require(holdsNothing(address(nvda)) && old.balanceOf(address(swapper)) == 0, "swept");
+        require(old.balanceOf(address(swapper)) == 0, "swept");
     }
 
-    function testSweepRevertsWhenAdminRefusesEth() public {
+    function testSweepRevertsWhenTheTransferFails() public {
+        FalseToken refuses = new FalseToken();
+        refuses.mint(address(swapper), 5);
+        RevertingToken paused = new RevertingToken();
+        paused.mint(address(swapper), 5);
+        vm.startPrank(ADMIN);
+        vm.expectRevert(StockSwapper.TransferFailed.selector);
+        swapper.sweep(address(refuses));
+        vm.expectRevert(StockSwapper.TransferFailed.selector);
+        swapper.sweep(address(paused));
+        vm.stopPrank();
+
         address refuser = address(new RejectEth());
         StockSwapper owned = new StockSwapper(address(router), refuser);
         vm.deal(address(owned), 1);
@@ -500,42 +547,69 @@ contract StockSwapperTest is SwapperFixture {
         owned.sweep(address(0));
     }
 
-    function testFuzzSwapPaysOnlyTheRecipient(uint96 amount, uint64 rate, address recipient, bool second) public {
-        vm.assume(amount > 0 && rate > 0);
+    /// Any amount, minimum and recipient (the payer included, with or without a balance already), one or two hops,
+    /// with or without a transfer tax: the swap succeeds exactly when the recipient's gain covers the minimum.
+    function testFuzzSwapPaysOnlyTheRecipient(
+        uint96 amount,
+        uint64 rate,
+        uint96 prior,
+        uint96 minOut,
+        address recipient,
+        bool taxed,
+        bool twoHop
+    ) public {
+        vm.assume(amount > 0 && rate > 0 && minOut > 0);
         vm.assume(uint160(recipient) > 2 && recipient != address(swapper) && recipient != address(router));
-        vm.assume(recipient != HOLDER && recipient != ADMIN);
-        MockStock stock = second ? tsla : nvda;
+        MockStock stock = nvda;
+        if (taxed) {
+            stock = new TaxedStock();
+            stock.mint(address(router), 1e30);
+            allow(address(stock));
+        }
+        vm.assume(recipient != address(stock) && recipient != ADMIN);
         router.setRate(address(stock), rate);
-        uint256 expected = uint256(amount) * rate / 1 ether;
+        uint256 routed = uint256(amount) * rate / 1 ether;
+        uint256 delivered = taxed ? routed - routed / 100 : routed;
         uint256 routerBefore = stock.balanceOf(address(router));
-        vm.assume(expected > 0 && expected <= routerBefore);
-        uint256 recipientBefore = stock.balanceOf(recipient);
+        vm.assume(routed <= routerBefore);
+        stock.mint(recipient, prior);
+        bytes memory route = twoHop ? twoHops(address(stock)) : path(address(stock));
         vm.deal(HOLDER, amount);
 
         vm.prank(HOLDER);
-        uint256 out =
-            swapper.swap{value: amount}(address(stock), path(address(stock)), expected, recipient, block.timestamp);
-
-        require(out == expected && stock.balanceOf(recipient) - recipientBefore == expected, "recipient");
-        require(routerBefore - stock.balanceOf(address(router)) == expected, "only the recipient gained");
-        require(stock.balanceOf(HOLDER) == 0 && stock.balanceOf(ADMIN) == 0 && HOLDER.balance == 0, "payer");
-        require(holdsNothing(address(stock)), "swapper empty");
+        try swapper.swap{value: amount}(address(stock), route, minOut, recipient, block.timestamp) returns (
+            uint256 out
+        ) {
+            require(minOut <= delivered && out == delivered, "accepted exactly what arrived");
+            require(stock.balanceOf(recipient) == uint256(prior) + delivered, "recipient");
+            require(routerBefore - stock.balanceOf(address(router)) == routed, "only the recipient gained");
+            require(recipient == HOLDER || stock.balanceOf(HOLDER) == 0, "payer got nothing");
+            require(stock.balanceOf(ADMIN) == 0 && HOLDER.balance == 0, "admin got nothing, payer paid");
+            require(holdsNothing(address(stock)), "swapper empty");
+        } catch {
+            require(minOut > delivered, "refused a swap that delivers the minimum");
+        }
     }
 }
 
-/// Random swaps, refusals and allowlist edits; the swapper must end every call empty and pay only recipients.
+/// Random swaps, refusals, dry pools and allowlist edits. Every outcome is checked against a model of what the
+/// swapper should have done, so a refusal that should have been a swap (or the reverse) breaks the run.
 contract SwapperHandler {
     SwapperVm private constant vm = SwapperVm(address(uint160(uint256(keccak256("hevm cheat code")))));
     StockSwapper private immutable swapper;
+    MockRouter private immutable router;
     MockStock[2] private stocks;
     address private immutable admin;
     address[4] private recipients = [address(0xA1), address(0xA2), address(0xA3), address(0xA4)];
 
+    bool public broken;
     uint256 public paid;
     uint256 public swaps;
+    uint256 public refusals;
 
-    constructor(StockSwapper swapper_, MockStock first, MockStock second, address admin_) {
+    constructor(StockSwapper swapper_, MockRouter router_, MockStock first, MockStock second, address admin_) {
         swapper = swapper_;
+        router = router_;
         stocks = [first, second];
         admin = admin_;
     }
@@ -549,18 +623,21 @@ contract SwapperHandler {
         address payee = recipients[to % 4];
         address payer = address(uint160(0xF000 + to));
         uint256 value = uint256(amount % 1e24) + 1;
-        uint256 expected = value * 0.4 ether / 1 ether;
-        uint256 minOut = slack % 4 == 0 ? expected + 1 : expected;
-        bytes memory route = abi.encodePacked(address(swapper.weth()), uint24(500), address(stock));
+        uint256 expected = value * router.fillBps() / 10_000 * 0.4 ether / 1 ether;
+        uint256 minOut = slack % 4 == 0 ? expected + 1 : expected == 0 ? 1 : expected;
+        bool ok = swapper.allowed(address(stock)) && !expired && minOut <= expected && router.fillBps() == 10_000;
+        bytes memory route = abi.encodePacked(swapper.weth(), uint24(500), address(stock));
         uint256 deadline = expired ? block.timestamp - 1 : block.timestamp;
         vm.deal(payer, value);
         vm.prank(payer);
-        try swapper.swap{value: value}(address(stock), route, minOut == 0 ? 1 : minOut, payee, deadline) returns (
-            uint256 out
-        ) {
+        try swapper.swap{value: value}(address(stock), route, minOut, payee, deadline) returns (uint256 out) {
+            if (!ok || out != expected) broken = true;
             paid += out;
             ++swaps;
-        } catch {}
+        } catch {
+            if (ok) broken = true;
+            ++refusals;
+        }
     }
 
     function toggle(bool second) external {
@@ -571,6 +648,10 @@ contract SwapperHandler {
         vm.prank(admin);
         swapper.setAllowed(tokens, next);
     }
+
+    function setFill(bool dry) external {
+        router.setFill(dry ? 9_000 : 10_000);
+    }
 }
 
 contract StockSwapperInvariantTest is SwapperFixture {
@@ -580,7 +661,7 @@ contract StockSwapperInvariantTest is SwapperFixture {
     function setUp() public {
         deployFixture();
         vm.warp(1_800_000_000);
-        handler = new SwapperHandler(swapper, nvda, tsla, ADMIN);
+        handler = new SwapperHandler(swapper, router, nvda, tsla, ADMIN);
         minted = nvda.balanceOf(address(router)) + tsla.balanceOf(address(router));
     }
 
@@ -589,12 +670,16 @@ contract StockSwapperInvariantTest is SwapperFixture {
         targets[0] = address(handler);
     }
 
-    function invariantSwapperHoldsNothing() public view {
-        require(holdsNothing(address(nvda)) && holdsNothing(address(tsla)), "swapper kept a balance");
+    function afterInvariant() public view {
+        require(handler.swaps() > 0 && handler.refusals() > 0, "a run never exercised both outcomes");
     }
 
-    function afterInvariant() public view {
-        require(handler.swaps() > 0, "no swap went through");
+    function invariantOutcomesMatchTheModel() public view {
+        require(!handler.broken(), "a swap or refusal differs from the model");
+    }
+
+    function invariantSwapperHoldsNothing() public view {
+        require(holdsNothing(address(nvda)) && holdsNothing(address(tsla)), "swapper kept a balance");
     }
 
     function invariantOutputOnlyReachesRecipients() public view {

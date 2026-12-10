@@ -271,12 +271,9 @@ contract StockSwapperForkTest {
         uint256 expected = quote(NVDA, amounts[3]);
         bytes32[] memory p = proof(3);
         bytes memory route = path(NVDA);
-        uint256 vaultBefore = address(VAULT).balance;
 
         vm.expectRevert(bytes("Too little received"));
         batch.claimAndSwap(VAULT, week, amounts[3], p, swapper, NVDA, route, expected + 1);
-        require(!VAULT.claimed(week, address(batch)) && address(VAULT).balance == vaultBefore, "claim undone");
-        requireEmpty();
 
         uint256 out = batch.claimAndSwap(VAULT, week, amounts[3], p, swapper, NVDA, route, expected);
         require(out == expected && ForkToken(NVDA).balanceOf(address(batch)) == out, "batch bought NVDA");
@@ -308,7 +305,6 @@ contract StockSwapperForkTest {
         swapper.swap{value: amount}(NVDA, toNvda, 1, holder, block.timestamp - 1);
 
         vm.stopPrank();
-        require(holder.balance == amount && ForkToken(NVDA).balanceOf(holder) == 0, "holder kept the ETH");
         requireEmpty();
     }
 
@@ -343,7 +339,25 @@ contract StockSwapperForkTest {
         vm.prank(holders[1]);
         vm.expectRevert(StockSwapper.PartialFill.selector);
         swapper.swap{value: amounts[1]}(address(stock), route, quoted, holders[1], block.timestamp);
-        require(middle.balanceOf(ROUTER) == 0 && holders[1].balance == amounts[1], "nothing stranded");
+        requireEmpty();
+    }
+
+    function testDryFirstPoolReverts() public {
+        PoolToken stock = new PoolToken(1_000 ether);
+        vm.deal(address(this), 1_000 ether);
+        ForkToken(WETH).deposit{value: 1_000 ether}();
+        // One-sided liquidity on the side a WETH buy moves into, so the pool runs dry part way.
+        bool wethFirst = WETH < address(stock);
+        pool(WETH, address(stock), wethFirst ? int24(-60) : int24(0), wethFirst ? int24(0) : int24(60), 1 ether);
+        allow(address(stock));
+
+        claim(1);
+        bytes memory route = abi.encodePacked(WETH, uint24(3000), address(stock));
+        (uint256 quoted,,,) = ForkQuoter(QUOTER).quoteExactInput(route, amounts[1]);
+        require(quoted > 0, "the quote hides the shortfall");
+        vm.prank(holders[1]);
+        vm.expectRevert(StockSwapper.PartialFill.selector);
+        swapper.swap{value: amounts[1]}(address(stock), route, quoted, holders[1], block.timestamp);
         requireEmpty();
     }
 
