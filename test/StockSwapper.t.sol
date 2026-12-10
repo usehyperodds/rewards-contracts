@@ -186,7 +186,7 @@ contract NoWethRouter {
 
 contract RejectEth {}
 
-/// Deploys swappers from an address whose nonce the test can predict.
+/// Deploys from a contract so the test can predict addresses and expectRevert can wrap `new`.
 contract SwapperDeployer {
     function deploy(address router, address admin) external returns (address) {
         return address(new StockSwapper(router, admin));
@@ -225,7 +225,7 @@ abstract contract SwapperFixture {
         swapper.setAllowed(tokens, true);
     }
 
-    function path(address token) internal view returns (bytes memory) {
+    function oneHop(address token) internal view returns (bytes memory) {
         return abi.encodePacked(address(weth), uint24(500), token);
     }
 
@@ -258,7 +258,7 @@ contract StockSwapperTest is SwapperFixture {
 
     function swap(address token, uint256 amount, uint256 minOut) private returns (uint256) {
         vm.prank(HOLDER);
-        return swapper.swap{value: amount}(token, path(token), minOut, HOLDER, block.timestamp);
+        return swapper.swap{value: amount}(token, oneHop(token), minOut, HOLDER, block.timestamp);
     }
 
     function allow(address token) private {
@@ -272,7 +272,6 @@ contract StockSwapperTest is SwapperFixture {
         require(swapper.admin() == ADMIN, "admin");
     }
 
-    /// Deploys through a contract: `new` straight after expectRevert ends a test under dynamic test linking.
     function testConstructorRejectsBadConfiguration() public {
         SwapperDeployer deployer = new SwapperDeployer();
         address noWeth = address(new NoWethRouter());
@@ -294,13 +293,13 @@ contract StockSwapperTest is SwapperFixture {
         emit StockSwapper.Swapped(HOLDER, address(nvda), other, 1 ether, 0.4 ether);
         vm.prank(HOLDER);
         uint256 out =
-            swapper.swap{value: 1 ether}(address(nvda), path(address(nvda)), 0.3 ether, other, block.timestamp);
+            swapper.swap{value: 1 ether}(address(nvda), oneHop(address(nvda)), 0.3 ether, other, block.timestamp);
         require(out == 0.4 ether && nvda.balanceOf(other) == 0.4 ether, "recipient paid");
         require(nvda.balanceOf(HOLDER) == 0 && HOLDER.balance == 99 ether, "payer paid only the input");
         require(weth.balanceOf(address(router)) == 1 ether && address(router).balance == 0, "whole input sold");
     }
 
-    function testTwoHopPath() public leavesNothing {
+    function testTwoHopPathPaysRecipient() public leavesNothing {
         bytes memory route = twoHops(address(tsla));
         vm.prank(HOLDER);
         uint256 out = swapper.swap{value: 0.5 ether}(address(tsla), route, 1, HOLDER, block.timestamp);
@@ -309,10 +308,10 @@ contract StockSwapperTest is SwapperFixture {
 
     function testDeadlineIsInclusive() public leavesNothing {
         vm.prank(HOLDER);
-        swapper.swap{value: 1 ether}(address(nvda), path(address(nvda)), 1, HOLDER, block.timestamp);
+        swapper.swap{value: 1 ether}(address(nvda), oneHop(address(nvda)), 1, HOLDER, block.timestamp);
         vm.prank(HOLDER);
         vm.expectRevert(StockSwapper.Expired.selector);
-        swapper.swap{value: 1 ether}(address(nvda), path(address(nvda)), 1, HOLDER, block.timestamp - 1);
+        swapper.swap{value: 1 ether}(address(nvda), oneHop(address(nvda)), 1, HOLDER, block.timestamp - 1);
     }
 
     function testRejectsZeroValueAndZeroMinimum() public {
@@ -323,7 +322,7 @@ contract StockSwapperTest is SwapperFixture {
     }
 
     function testRejectsBadRecipient() public {
-        bytes memory p = path(address(nvda));
+        bytes memory p = oneHop(address(nvda));
         address[5] memory bad = [address(0), address(1), address(2), address(swapper), address(router)];
         vm.startPrank(HOLDER);
         for (uint256 i; i < bad.length; ++i) {
@@ -342,7 +341,7 @@ contract StockSwapperTest is SwapperFixture {
     }
 
     function testRejectsPathThatDoesNotEndInToken() public {
-        bytes memory toTsla = path(address(tsla));
+        bytes memory toTsla = oneHop(address(tsla));
         vm.prank(HOLDER);
         vm.expectRevert(StockSwapper.InvalidPath.selector);
         swapper.swap{value: 1 ether}(address(nvda), toTsla, 1, HOLDER, block.timestamp);
@@ -356,7 +355,7 @@ contract StockSwapperTest is SwapperFixture {
     }
 
     function testRejectsMalformedPathLengths() public {
-        bytes memory full = path(address(nvda));
+        bytes memory full = oneHop(address(nvda));
         bytes[7] memory bad = [
             bytes(""),
             abi.encodePacked(uint64(1)),
@@ -373,7 +372,7 @@ contract StockSwapperTest is SwapperFixture {
         }
     }
 
-    function testMinimumAboveOutputReverts() public {
+    function testRejectsMinimumAboveOutput() public {
         vm.expectRevert(abi.encodeWithSelector(StockSwapper.InsufficientOutput.selector, 0.4 ether, 0.4 ether + 1));
         swap(address(nvda), 1 ether, 0.4 ether + 1);
     }
@@ -389,19 +388,19 @@ contract StockSwapperTest is SwapperFixture {
         require(holdsNothing(address(taxed)), "swapper empty");
     }
 
-    function testOutputSentElsewhereReverts() public {
+    function testRejectsOutputSentElsewhere() public {
         router.redirect(address(0xE11));
         vm.expectRevert(abi.encodeWithSelector(StockSwapper.InsufficientOutput.selector, 0, 1));
         swap(address(nvda), 1 ether, 1);
     }
 
-    function testDryFirstPoolReverts() public {
+    function testRejectsDryFirstPool() public {
         router.setFill(9_999);
         vm.expectRevert(StockSwapper.PartialFill.selector);
         swap(address(nvda), 1 ether, 1);
     }
 
-    function testDryLaterPoolReverts() public {
+    function testRejectsDryLaterPool() public {
         bytes memory route = twoHops(address(tsla));
         router.strand(1);
         vm.prank(HOLDER);
@@ -446,19 +445,21 @@ contract StockSwapperTest is SwapperFixture {
 
     function testSweepCannotRunDuringSwap() public {
         ReentrantStock evil = new ReentrantStock();
-        StockSwapper owned = new StockSwapper(address(router), address(evil));
+        StockSwapper evilAdminSwapper = new StockSwapper(address(router), address(evil));
         evil.mint(address(router), 1e30);
         router.setRate(address(evil), RATE);
         vm.prank(address(evil));
-        owned.setAllowed(list(address(evil)), true);
-        evil.arm(owned, true);
+        evilAdminSwapper.setAllowed(list(address(evil)), true);
+        evil.arm(evilAdminSwapper, true);
         vm.prank(HOLDER);
-        owned.swap{value: 1 ether}(address(evil), path(address(evil)), 1, HOLDER, block.timestamp);
+        evilAdminSwapper.swap{value: 1 ether}(address(evil), oneHop(address(evil)), 1, HOLDER, block.timestamp);
         require(
             keccak256(evil.answer()) == keccak256(abi.encodeWithSelector(StockSwapper.ReentrantCall.selector)),
             "sweep refused"
         );
-        require(address(owned).balance == 0 && weth.balanceOf(address(owned)) == 0, "owned swapper empty");
+        require(
+            address(evilAdminSwapper).balance == 0 && weth.balanceOf(address(evilAdminSwapper)) == 0, "swapper empty"
+        );
     }
 
     function testOnlyAdminEditsTheAllowlist() public {
@@ -545,11 +546,11 @@ contract StockSwapperTest is SwapperFixture {
         vm.stopPrank();
 
         address refuser = address(new RejectEth());
-        StockSwapper owned = new StockSwapper(address(router), refuser);
-        vm.deal(address(owned), 1);
+        StockSwapper refusingAdminSwapper = new StockSwapper(address(router), refuser);
+        vm.deal(address(refusingAdminSwapper), 1);
         vm.prank(refuser);
         vm.expectRevert(StockSwapper.TransferFailed.selector);
-        owned.sweep(address(0));
+        refusingAdminSwapper.sweep(address(0));
     }
 
     /// Any amount, minimum and recipient (the payer included, with or without a balance already), one or two hops,
@@ -578,7 +579,7 @@ contract StockSwapperTest is SwapperFixture {
         uint256 routerBefore = stock.balanceOf(address(router));
         vm.assume(routed <= routerBefore);
         stock.mint(recipient, prior);
-        bytes memory route = twoHop ? twoHops(address(stock)) : path(address(stock));
+        bytes memory route = twoHop ? twoHops(address(stock)) : oneHop(address(stock));
         vm.deal(HOLDER, amount);
 
         vm.prank(HOLDER);

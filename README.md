@@ -52,24 +52,25 @@ The deployed relay pins [version 2 dispute rules](deployments/reward-rules-v2.md
 
 ## Rewards as stock tokens
 
-`StockSwapper` lets a holder spend a claimed reward on a Robinhood stock token. The wallet sends two calls, together if it can batch them and otherwise one after the other: `RewardsVault.claim` pays the week's ETH to the holder, then `StockSwapper.swap` spends exactly that amount. The vault and its claims are unchanged. In an atomic batch a failed swap undoes the claim. The contract is not deployed yet.
+`StockSwapper` lets a holder spend a claimed reward on a Robinhood stock token. A wallet calls `RewardsVault.claim`, which pays the week's ETH to the holder, then `StockSwapper.swap` with that amount, batching the two calls when it can. In an atomic batch a failed swap undoes the claim. `RewardsVault` is not modified. The swapper is not deployed yet.
 
 `swap(token, path, minOut, recipient, deadline)` passes the ETH sent to SwapRouter02, which wraps it and sells all of it along a Uniswap v3 path. The last pool pays `token` directly to `recipient`. The call reverts unless:
 
+- some ETH is sent and the deadline, in unix seconds, has not passed;
 - the path starts at WETH and ends at `token`, and `token` is on the allowlist;
+- the recipient is not zero, 1 or 2 (addresses the router reads as aliases), the swapper or the router;
 - the whole amount sells, since a pool that runs dry leaves ETH or an intermediate token in the router;
-- the recipient's balance rises by at least `minOut`, which must be above zero;
-- the deadline, in unix seconds, has not passed.
+- the recipient's balance rises by at least `minOut`, which must be above zero.
 
 The path is Uniswap's packed encoding: `abi.encodePacked(WETH, uint24 fee, token)` for one hop, with another `uint24 fee, address` pair for each further hop. Robinhood stock tokens have 18 decimals, and `minOut` is in those base units. Take it from QuoterV2's `quoteExactInput` for the exact path and amount, less the slippage the holder accepts. A quote does not show a pool running dry; the swap refuses that case itself. A hop through a pool that does not exist reverts without data.
 
-A successful swap emits `Swapped(payer, token, recipient, amountIn, amountOut)`, where `amountOut` is what the recipient received. Refusals are custom errors: `Expired`, `InvalidAmount` (no ETH sent), `InvalidMinOut`, `InvalidRecipient` (zero, the swapper or the router), `TokenNotAllowed(token)`, `InvalidPath`, `PartialFill` and `InsufficientOutput(amountOut, minOut)`. After `forge build`, the ABI is in `out/StockSwapper.sol/StockSwapper.json`.
+A successful swap emits `Swapped(payer, token, recipient, amountIn, amountOut)`, where `amountOut` is what the recipient received. Refusals are custom errors: `Expired`, `InvalidAmount` (no ETH sent), `InvalidMinOut`, `InvalidRecipient`, `TokenNotAllowed(token)`, `InvalidPath`, `PartialFill` and `InsufficientOutput(amountOut, minOut)`. After `forge build`, the ABI is in `out/StockSwapper.sol/StockSwapper.json`.
 
-The contract holds nothing between calls, has no upgrade path and no owner over funds. The `admin` is fixed at deployment and cannot be changed. It adds and removes tokens with `setAllowed`, which accepts any contract except WETH, skips entries already in the requested state and emits `AllowlistUpdated` for each change. It can also `sweep` tokens sent to the contract by mistake back to itself. Plain ETH transfers are refused, so the ETH branch of `sweep` only covers ETH forced in. Swaps never leave a balance, so a sweep only reaches such strays, and it cannot run during a swap.
+The contract keeps no balance between calls and cannot be upgraded. Its `admin` is fixed at deployment. The admin edits the allowlist with `setAllowed`, which refuses to add WETH or an address without code, skips entries already in the requested state and emits `AllowlistUpdated` for each change. `sweep` sends the admin any tokens, or forced-in ETH, that landed here by mistake. It cannot run during a swap. Plain ETH transfers revert.
 
 Robinhood can pause a stock token or block a wallet. A swap to a blocked recipient reverts.
 
-Uniswap's contracts on Robinhood Chain:
+Contracts the swapper uses on Robinhood Chain:
 
 | Contract | Address |
 | --- | --- |
@@ -98,7 +99,9 @@ REWARDS_BASE_FORK_RPC=https://mainnet.base.org \
   forge test --match-contract '(RewardTransport|OptimisticRewardRelay)ForkTest' -vv
 ```
 
-The stock swapper fork suite runs at the RPC's latest block and takes expected amounts from Uniswap's quoter at that state. To pin a block, run `anvil --fork-url <rpc> --fork-block-number <n>` against an archive RPC and point `REWARDS_FORK_RPC` at it; the public endpoint keeps only recent state. It delivers a test settlement to the live vault through the verifier's CCIP router, claims it for fresh holders, buys NVDA, TSLA and SPY at the quoted amount and checks the refusals, including a re-entry attempt from a real pool. The Safe fork suite creates test Safes using the deployed factory and checks owner, module, delegatecall and refund paths. The UMA fork suite checks the current identifier/collateral and a real OOv3 assertion, challenge period, settlement and bond refund. It uses synthetic evidence and does not validate production reward inputs. The transport fork test submits a data-only message through the actual Base router on a local fork; it does not test real cross-chain delivery or a production CRE workflow. Local suites cover claims, reserve accounting, validator signatures, message authentication, domain separation, replay and fee handling.
+The Safe fork suite creates test Safes using the deployed factory and checks owner, module, delegatecall and refund paths. The UMA fork suite checks the current identifier/collateral and a real OOv3 assertion, challenge period, settlement and bond refund. It uses synthetic evidence and does not validate production reward inputs. The transport fork test submits a data-only message through the actual Base router on a local fork; it does not test real cross-chain delivery or a production CRE workflow. Local suites cover claims, reserve accounting, validator signatures, message authentication, domain separation, replay and fee handling.
+
+The stock swapper fork suite delivers a test settlement to the live vault through the verifier's CCIP router, claims it for fresh holders, buys NVDA, TSLA and SPY at the amounts QuoterV2 gives and checks refusals, including a reentry attempt from a real pool. It runs at the RPC's latest block. To pin a block, run `anvil --fork-url <rpc> --fork-block-number <n>` against an archive RPC and point `REWARDS_FORK_RPC` at it; the public endpoint keeps only recent state.
 
 `artifacts/rewards-standard-input.json` is the Solidity standard JSON input for independent compilation and explorer verification. `artifacts/rewards.json` contains ABI, creation/runtime bytecode and immutable-reference offsets. `bash build.sh` regenerates both from the public source. The standalone checker additionally uses the fixed FeeSplitter runtime and its immutable offsets in `artifacts/fee-splitter-runtime.json`.
 

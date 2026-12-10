@@ -100,7 +100,7 @@ contract PoolToken {
     }
 }
 
-/// A token in a real v3 pool whose payout tries to re-enter the swapper and records the answer.
+/// A token in a real v3 pool whose payout tries to reenter the swapper and records the answer.
 contract ReentrantPoolToken is PoolToken {
     StockSwapper public target;
     bytes public answer;
@@ -249,7 +249,7 @@ contract StockSwapperForkTest {
         (out,,,) = ForkQuoter(QUOTER).quoteExactInput(path(token), amount);
     }
 
-    function requireEmpty() private view {
+    function requireNothingLeft() private view {
         require(address(swapper).balance == 0, "swapper ETH");
         require(ForkToken(WETH).balanceOf(address(swapper)) == 0, "swapper WETH");
         require(ForkToken(WETH).allowance(address(swapper), ROUTER) == 0, "router allowance");
@@ -274,7 +274,7 @@ contract StockSwapperForkTest {
             emit log_named_uint(i == 0 ? "NVDA" : i == 1 ? "TSLA" : "SPY", out);
             require(out == expected && ForkToken(stock).balanceOf(holder) - before == out, "holder got the quote");
             require(holder.balance == 0, "whole reward spent");
-            requireEmpty();
+            requireNothingLeft();
         }
     }
 
@@ -289,10 +289,10 @@ contract StockSwapperForkTest {
         uint256 out = batch.claimAndSwap(VAULT, week, amounts[3], p, swapper, NVDA, route, expected);
         require(out == expected && ForkToken(NVDA).balanceOf(address(batch)) == out, "batch bought NVDA");
         require(VAULT.claimed(week, address(batch)) && address(batch).balance == 0, "claimed and spent");
-        requireEmpty();
+        requireNothingLeft();
     }
 
-    function testRefusals() public {
+    function testRejectsBadSwaps() public {
         claim(0);
         address holder = holders[0];
         uint256 amount = amounts[0];
@@ -316,7 +316,7 @@ contract StockSwapperForkTest {
         swapper.swap{value: amount}(NVDA, toNvda, 1, holder, block.timestamp - 1);
 
         vm.stopPrank();
-        requireEmpty();
+        requireNothingLeft();
     }
 
     /// Anyone can leave ETH or USDG in the router; neither may block or feed a swap.
@@ -344,10 +344,10 @@ contract StockSwapperForkTest {
         vm.prank(holders[1]);
         out = swapper.swap{value: amounts[1]}(TSLA, path(TSLA), expected, holders[1], block.timestamp);
         require(out == expected, "two hops through USDG at the quote");
-        requireEmpty();
+        requireNothingLeft();
     }
 
-    function testDryLaterPoolReverts() public {
+    function testRejectsDryLaterPool() public {
         PoolToken middle = new PoolToken(1_000 ether);
         PoolToken stock = new PoolToken(1_000 ether);
         vm.deal(address(this), 1_000 ether);
@@ -363,10 +363,10 @@ contract StockSwapperForkTest {
         vm.prank(holders[1]);
         vm.expectRevert(StockSwapper.PartialFill.selector);
         swapper.swap{value: amounts[1]}(address(stock), route, quoted, holders[1], block.timestamp);
-        requireEmpty();
+        requireNothingLeft();
     }
 
-    function testDryFirstPoolReverts() public {
+    function testRejectsDryFirstPool() public {
         PoolToken stock = new PoolToken(1_000 ether);
         vm.deal(address(this), 1_000 ether);
         ForkToken(WETH).deposit{value: 1_000 ether}();
@@ -382,10 +382,10 @@ contract StockSwapperForkTest {
         vm.prank(holders[1]);
         vm.expectRevert(StockSwapper.PartialFill.selector);
         swapper.swap{value: amounts[1]}(address(stock), route, quoted, holders[1], block.timestamp);
-        requireEmpty();
+        requireNothingLeft();
     }
 
-    function testReentryFromAPoolPayoutIsRefused() public {
+    function testRejectsReentryFromPoolPayout() public {
         ReentrantPoolToken evil = new ReentrantPoolToken(1_000 ether);
         vm.deal(address(this), 1_000 ether);
         ForkToken(WETH).deposit{value: 1_000 ether}();
@@ -401,10 +401,10 @@ contract StockSwapperForkTest {
         );
         require(
             keccak256(evil.answer()) == keccak256(abi.encodeWithSelector(StockSwapper.ReentrantCall.selector)),
-            "re-entry refused"
+            "reentry refused"
         );
         require(out > 0 && evil.balanceOf(holder) == out && evil.balanceOf(address(swapper)) == 0, "outer swap done");
-        requireEmpty();
+        requireNothingLeft();
     }
 
     function allow(address token) private {

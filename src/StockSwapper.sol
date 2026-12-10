@@ -103,9 +103,8 @@ contract StockSwapper {
         }
         uint256 balanceBefore = IERC20(token).balanceOf(recipient);
 
-        // Paying with ETH rather than WETH: the router settles a WETH hop from its own ETH whenever it holds enough,
-        // so ETH parked there would otherwise leave our WETH unspent. The minimum is checked below on what the
-        // recipient actually received, which also gives callers the amounts instead of the router's bare string.
+        // Send ETH: the router settles a WETH hop from its own ETH first, so pre-wrapped WETH could sit unspent.
+        // amountOutMinimum is 0; the check below runs on the recipient's balance and reports both amounts.
         router.exactInput{value: msg.value}(ISwapRouter02.ExactInputParams(path, recipient, msg.value, 0));
 
         if (address(router).balance != held[0]) revert PartialFill();
@@ -130,7 +129,7 @@ contract StockSwapper {
 
     /// @notice Returns a stray balance (address(0) for ETH) to the admin. Swaps never leave one, so this only
     /// recovers what was sent here by mistake.
-    function sweep(address token) external onlyAdmin nonReentrant returns (uint256 amount) {
+    function sweep(address token) external nonReentrant onlyAdmin returns (uint256 amount) {
         bool success;
         bytes memory result;
         if (token == address(0)) {
