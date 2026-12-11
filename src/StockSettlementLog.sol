@@ -90,16 +90,10 @@ contract StockSettlementLog {
         if (!isTicker(symbol)) revert InvalidSymbol();
         if (strike <= 0) revert InvalidStrike();
         if (priceTime == 0 || priceTime > block.timestamp) revert InvalidPriceTime();
-        if (feed.code.length == 0) revert InvalidFeed();
-        uint8 decimals;
-        try ChainlinkFeed(feed).decimals() returns (uint8 d) {
-            decimals = d;
-        } catch {
-            revert InvalidFeed();
-        }
+        uint8 decimals = decimalsOf(feed);
 
         int256 answer;
-        if (roundId != 0) answer = answerAt(ChainlinkFeed(feed), roundId, priceTime);
+        if (roundId != 0) answer = answerAt(feed, roundId, priceTime);
         else if (verdict != Verdict.NotCheckable) revert InvalidRound();
         if (verdict == Verdict.Agrees || verdict == Verdict.OtherSide) {
             bool sameSide = (answer > strike) == (side == Side.Yes);
@@ -110,28 +104,42 @@ contract StockSettlementLog {
         emit Recorded(outcome, symbol, feed, strike, decimals, priceTime, side, roundId, answer, verdict);
     }
 
-    /// @dev Past a phase's last round the proxy returns zeros or reverts for the next id, which leaves the round in
-    /// effect; a round followed by a later phase's first round before `priceTime` is not caught here.
-    function answerAt(ChainlinkFeed feed, uint80 roundId, uint64 priceTime) private view returns (int256 answer) {
-        uint80 id;
-        uint256 updatedAt;
-        try feed.getRoundData(roundId) returns (uint80 id_, int256 answer_, uint256, uint256 updatedAt_, uint80) {
-            (id, answer, updatedAt) = (id_, answer_, updatedAt_);
-        } catch {
-            revert InvalidRound();
-        }
-        if (id != roundId || answer <= 0 || updatedAt == 0) revert InvalidRound();
-        if (updatedAt > priceTime) revert RoundNotInEffect();
-        try feed.getRoundData(roundId + 1) returns (uint80, int256, uint256, uint256 nextAt, uint80) {
-            if (nextAt != 0 && nextAt <= priceTime) revert RoundNotInEffect();
-        } catch {}
+    /// @dev Calls are made low-level so that an address that isn't a feed (no code, or answers that don't decode)
+    /// fails with this contract's errors rather than an empty revert.
+    function decimalsOf(address feed) private view returns (uint8) {
+        (bool ok, bytes memory ret) = feed.staticcall(abi.encodeCall(ChainlinkFeed.decimals, ()));
+        if (!ok || ret.length != 32) revert InvalidFeed();
+        uint256 d = abi.decode(ret, (uint256));
+        if (d > type(uint8).max) revert InvalidFeed();
+        return uint8(d);
     }
 
-    /// @dev Uppercase letters, digits and dots from the first byte, then only zero bytes.
+    /// @dev A proxy numbers its rounds `phaseId << 64 | aggregatorRound`, phases from 1. Past a phase's last round
+    /// the proxy answers the next id with zero times, or reverts, which leaves the round in effect; a round followed
+    /// by a later phase's first round before `priceTime` is not caught here.
+    function answerAt(address feed, uint80 roundId, uint64 priceTime) private view returns (int256) {
+        if (roundId >> 64 == 0) revert InvalidRound();
+        (uint256 id, int256 answer, uint256 updatedAt) = roundOf(feed, roundId);
+        if (id != roundId || answer <= 0 || updatedAt == 0) revert InvalidRound();
+        if (updatedAt > priceTime) revert RoundNotInEffect();
+        (,, uint256 nextAt) = roundOf(feed, roundId + 1);
+        if (nextAt != 0 && nextAt <= priceTime) revert RoundNotInEffect();
+        return answer;
+    }
+
+    /// @dev Zeros when the call fails or returns too little.
+    function roundOf(address feed, uint80 roundId) private view returns (uint256 id, int256 answer, uint256 updatedAt) {
+        (bool ok, bytes memory ret) = feed.staticcall(abi.encodeCall(ChainlinkFeed.getRoundData, (roundId)));
+        if (!ok || ret.length < 160) return (0, 0, 0);
+        (id, answer,, updatedAt,) = abi.decode(ret, (uint256, int256, uint256, uint256, uint256));
+    }
+
+    /// @dev An uppercase letter, then uppercase letters, digits and dots, then only zero bytes.
     function isTicker(bytes32 symbol) private pure returns (bool) {
-        for (uint256 i; i < 32; ++i) {
+        if (symbol[0] < "A" || symbol[0] > "Z") return false;
+        for (uint256 i = 1; i < 32; ++i) {
             bytes1 c = symbol[i];
-            if (c == 0) return i > 0 && uint256(symbol) << (8 * i) == 0;
+            if (c == 0) return uint256(symbol) << (8 * i) == 0;
             if (!((c >= "A" && c <= "Z") || (c >= "0" && c <= "9") || c == ".")) return false;
         }
         return true;

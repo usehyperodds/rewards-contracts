@@ -16,7 +16,7 @@ import {
   stringToHex,
 } from "viem";
 
-const usage = "bun scripts/stock-settlement-log-deploy.ts --publisher <address> [--rpc <https-url>]";
+const usage = "bun scripts/stock-settlement-log-deploy.ts --publisher <address> [--rpc <url>]";
 const help = `Usage: ${usage}
 
 Prints what deploying StockSettlementLog(publisher) would send, from the compiled contract in out/ (run forge
@@ -56,7 +56,7 @@ class ConfigError extends Error {}
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) {
+  if (args.includes("--help") || args.includes("-h")) {
     console.log(help);
     return;
   }

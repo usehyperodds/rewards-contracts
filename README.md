@@ -89,30 +89,50 @@ Contracts the swapper uses on Robinhood Chain:
 
 `StockSettlementLog` keeps a public record, on Robinhood Chain, of how each HIP-4 stock market settled against Chainlink's price for that stock on the same chain. Hyperodds checks every settled market whose underlying has a Chainlink feed: it reads the feed's round in effect at the market's price time and compares that answer with the side HIP-4 settled to. For stock markets on a Robinhood Chain feed, it then writes the check here, once per market. It is not deployed yet.
 
-The publisher calls `record(outcome, symbol, strike, priceTime, side, feed, roundId, verdict)`. The contract reads the round from the feed itself, so the answer in a record is always the feed's. Each record is one `Recorded` event:
+The publisher calls `record(uint64 outcome, bytes32 symbol, int256 strike, uint64 priceTime, uint8 side, address feed, uint80 roundId, uint8 verdict)`. The contract reads the round from the feed itself, so the answer in a record is always the feed's. Each record is one `Recorded` event:
 
 | Field | Meaning |
 | --- | --- |
 | `outcome` (indexed) | The HIP-4 outcome id. |
-| `symbol` (indexed) | The stock's ticker, left-aligned in a `bytes32`: `bytes32("NVDA")`. Uppercase letters, digits and dots, then zero bytes. |
+| `symbol` (indexed) | The stock's ticker without the HIP-3 dex prefix (`NVDA` for `xyz:NVDA`), left-aligned in a `bytes32`: an uppercase letter, then uppercase letters, digits and dots, then zero bytes. |
 | `feed` (indexed) | The Chainlink proxy read on Robinhood Chain. |
 | `strike` | The market's strike, in the feed's units: `decimals` places. |
 | `decimals` | The feed's `decimals()` when the record was written. |
 | `priceTime` | When the market's price was taken, in unix seconds. |
 | `side` | The side HIP-4 settled to: `0` Yes, `1` No. |
-| `roundId` | The round in effect at `priceTime`. Zero when the feed had none. |
+| `roundId` | The round in effect at `priceTime`, or zero when the publisher names none (Hyperodds sends zero only when the feed had no round before the price time). |
 | `answer` | That round's answer, read from the feed. Zero when there is no round. |
 | `verdict` | `0` agrees, `1` other side, `2` too close to call, `3` not checkable. |
 
-The markets are "above" markets: Yes when the price at `priceTime` is above the strike. Hyperodds' verdict also allows for the usual gap between the feed and the price HIP-4 settles on, the feed's heartbeat and the market's hours. So a strike within that band of the answer is too close to call, and so is a round older than the feed's heartbeat, whatever its distance from the strike; a price time well after the market's close is not checkable. The contract cannot see those inputs. For "agrees" and "other side" it checks only that the answer and strike put the market on that side.
+The markets are "above" markets: Yes when the price at `priceTime` is above the strike, so an answer equal to the strike reads as No. Hyperodds' verdict also allows for the usual gap between the feed and the price HIP-4 settles on, the feed's heartbeat and the market's hours. So a strike within that band of the answer is too close to call, and so is a round older than the feed's heartbeat, whatever its distance from the strike; a price time well after the market's close is not checkable. The contract cannot see those inputs. For "agrees" and "other side" it checks only that the answer and strike put the market on that side.
 
 Before writing, the contract requires that:
 
-- the round exists on the feed with a positive answer, was written at or before `priceTime`, and the next round in the same phase was written after it (or does not exist yet);
+- the round id carries a phase (`roundId >> 64` is not zero), the round exists on the feed with a positive answer, was written at or before `priceTime`, and the next round in the same phase was written after it or does not exist yet;
 - a record without a round is "not checkable";
 - the feed answers `decimals()`, the strike is positive, the price time is not zero or in the future, and the ticker has the form above.
 
-Chainlink numbers a proxy's rounds by phase, `phaseId << 64 | aggregatorRound`. When a feed moves to a new phase, the contract sees only the old phase's rounds, so it cannot tell whether the new phase's first round came before the price time. The feed address is the publisher's to choose: check that it is Chainlink's proxy for the stock on [data.chain.link](https://data.chain.link/feeds/robinhood/mainnet).
+Chainlink numbers a proxy's rounds `phaseId << 64 | aggregatorRound`. When a feed moves to a new phase (`phaseId()` on the proxy goes up), the contract sees only the recorded round's phase, so it cannot tell whether the new phase's first round came before the price time. The feed address is the publisher's to choose: check that it is Chainlink's proxy for the stock on [data.chain.link](https://data.chain.link/feeds/robinhood/mainnet). Some proxies describe themselves with an `RH` prefix (`RHNVDA / USD`).
+
+A record for outcome 65536, "NVDA above 132.76 at Dec 10 21:00 UTC", settled No, read on the NVDA feed (8 decimals, so `cast parse-units 132.76 8` gives the strike):
+
+```sh
+cast send <log> "record(uint64,bytes32,int256,uint64,uint8,address,uint80,uint8)" \
+  65536 $(cast --format-bytes32-string NVDA) 13276000000 1796936400 1 \
+  0x379EC4f7C378F34a1B47E4F3cbeBCbAC3E8E9F15 18446744073709554757 0 --private-key <publisher key>
+```
+
+A strike in the wrong units is refused only when it puts the market on the wrong side of an "agrees" or "other side" verdict (`VerdictContradicted`); compare it with `decimals` when reading. A side above 1 or a verdict above 3 reverts without data: the ABI decoder refuses it before the contract runs.
+
+To find a market's record, filter `Recorded` logs on the log's address and the outcome:
+
+```sh
+cast logs --address <log> --from-block <deployment block> \
+  "Recorded(uint64 indexed,bytes32 indexed,address indexed,int256,uint8,uint64,uint8,uint80,int256,uint8)" 65536 \
+  --rpc-url https://rpc.mainnet.chain.robinhood.com
+```
+
+The signature needs `indexed` on the first three fields, or the outcome is not used as a filter. Topic 0 is `0x73ec75698d99a8889f2ae60850052c3c3d728fa33fcba648d6c6c2df3fc279ea`, topic 1 the outcome, topic 2 the ticker and topic 3 the feed; the data decodes as `(int256,uint8,uint64,uint8,uint80,int256,uint8)`. The public RPC allows 10,000,000 blocks per log query, about 12 days on this chain, so search from the deployment block in steps of that size. `recordedAt(outcome)` returns the unix time a market was recorded, or zero.
 
 To check a record, read its round and the next one on the feed it names:
 
@@ -121,18 +141,20 @@ cast call <feed> "getRoundData(uint80)(uint80,int256,uint256,uint256,uint80)" <r
   --rpc-url https://rpc.mainnet.chain.robinhood.com
 ```
 
-The answer must match the record and its `updatedAt` (the fourth value) must be at or before `priceTime`. The next round, `roundId + 1`, must have been written after `priceTime`; if the recorded round is still the latest, the next one reads as zeros. At a phase change, also read the next phase's first round.
+The answer must match the record and its `updatedAt` (the fourth value) must be at or before `priceTime`. The next round, `roundId + 1`, must have been written after `priceTime`; if the recorded round is the phase's latest, the next id answers with zero times. If `phaseId()` is above the recorded round's phase, also read the next phase's first round, `(phase + 1) << 64 | 1`.
 
-To find a market's record, query `Recorded` logs on the log's address. Topic 0 is the event signature, `keccak256("Recorded(uint64,bytes32,address,int256,uint8,uint64,uint8,uint80,int256,uint8)")`, topic 1 the outcome id, topic 2 the ticker and topic 3 the feed. The public RPC allows 10,000,000 blocks per log query, about 12 days on this chain, so search from the log's deployment block in steps of that size. `recordedAt(outcome)` returns the unix time a market was recorded, or zero.
+Only the publisher fixed at deployment can write. A second record for an outcome reverts with `AlreadyRecorded(outcome)`. Other refusals: `Unauthorized`, `InvalidSymbol`, `InvalidStrike` (zero or negative), `InvalidPriceTime` (zero or in the future), `InvalidFeed` (no `decimals()` that fits a `uint8`), `InvalidRound` (no phase in the id, no such round or no positive answer for it, or a record without a round that is not "not checkable"), `RoundNotInEffect` and `VerdictContradicted`. There is no admin, upgrade path or way to change or remove a record, and the contract holds no funds. The publisher can stop writing or leave markets out; it cannot rewrite what is there.
 
-Only the publisher fixed at deployment can write. A second record for an outcome reverts with `AlreadyRecorded(outcome)`. Other refusals: `Unauthorized`, `InvalidSymbol`, `InvalidStrike` (zero or negative), `InvalidPriceTime` (zero or in the future), `InvalidFeed` (no code, or no `decimals()`), `InvalidRound` (the feed has no such round, or no positive answer for it, or a record without a round is not "not checkable"), `RoundNotInEffect` and `VerdictContradicted`. There is no admin, upgrade path or way to change or remove a record, and the contract holds no funds. The publisher can stop writing or leave markets out; it cannot rewrite what is there.
-
-`scripts/stock-settlement-log-deploy.ts` prints the constructor arguments and code hashes for a given publisher. With `--rpc` it simulates the creation on Robinhood Chain and estimates the deployment and one record. It takes no key and sends no transaction.
+`scripts/stock-settlement-log-deploy.ts` prints the constructor arguments and code hashes for a given publisher. With `--rpc` it simulates the creation on Robinhood Chain and estimates the deployment and one record. It takes no key and sends no transaction. The deployment itself is one creation transaction with the publisher as the only argument:
 
 ```sh
 forge build
 bun scripts/stock-settlement-log-deploy.ts --publisher <address> --rpc https://rpc.mainnet.chain.robinhood.com
+forge create src/StockSettlementLog.sol:StockSettlementLog --constructor-args <publisher> \
+  --rpc-url https://rpc.mainnet.chain.robinhood.com --private-key <deployer key> --broadcast
 ```
+
+The release artifacts under `artifacts/` don't include `StockSettlementLog`; compile it from `src/` with the settings in `foundry.toml`.
 
 ## Reproduce
 

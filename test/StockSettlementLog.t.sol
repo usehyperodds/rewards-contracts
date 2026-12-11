@@ -60,6 +60,39 @@ contract MockFeed {
 /// Has code but none of a feed's functions.
 contract NotAFeed {}
 
+/// Answers every call with nothing: the call succeeds, and there is nothing to decode.
+contract Silent {
+    fallback() external {}
+}
+
+/// A feed whose decimals don't fit a uint8 and whose rounds come back too short to decode.
+contract MalformedFeed {
+    function decimals() external pure returns (uint256) {
+        return 300;
+    }
+
+    fallback() external {
+        assembly {
+            mstore(0, 1)
+            return(0, 64)
+        }
+    }
+}
+
+/// Answers decimals() with 8 and every round with fewer bytes than a round.
+contract ShortRounds {
+    function decimals() external pure returns (uint8) {
+        return 8;
+    }
+
+    fallback() external {
+        assembly {
+            mstore(0, 1)
+            return(0, 64)
+        }
+    }
+}
+
 /// Deploys through a call, so a constructor revert is caught by expectRevert like any other call.
 contract LogDeployer {
     function deploy(address publisher) external returns (address) {
@@ -252,12 +285,13 @@ contract StockSettlementLogTest {
     }
 
     function testSmallestValidValuesRecord() public {
-        feed.setRound(1, 1, 1);
+        uint80 first = uint80(1 << 64) | 1;
+        feed.setRound(first, 1, 1);
         Entry memory e = entry();
         e.symbol = bytes32("A");
         e.strike = 1;
         e.priceTime = 1;
-        e.roundId = 1;
+        e.roundId = first;
         e.verdict = StockSettlementLog.Verdict.Agrees;
         e.side = StockSettlementLog.Side.No;
         recordVerbatim(e, 1);
@@ -265,14 +299,16 @@ contract StockSettlementLogTest {
 
     function testRejectsSymbolsThatArentLeftAlignedTickers() public {
         Entry memory e = entry();
-        bytes32[7] memory bad = [
+        bytes32[9] memory bad = [
             bytes32(0),
             bytes32("nvda"),
             bytes32("xyz:NVDA"),
             bytes32("NV DA"),
             bytes32(uint256(uint32(bytes4("NVDA")))),
             bytes32(abi.encodePacked(bytes2("NV"), bytes1(0), bytes2("DA"))),
-            bytes32("NVDA\n")
+            bytes32("NVDA\n"),
+            bytes32("..."),
+            bytes32("1NVDA")
         ];
         for (uint256 i; i < bad.length; ++i) {
             e.symbol = bad[i];
@@ -314,6 +350,25 @@ contract StockSettlementLogTest {
         refuse(e, StockSettlementLog.InvalidFeed.selector);
         e.feed = address(new NotAFeed());
         refuse(e, StockSettlementLog.InvalidFeed.selector);
+        e.feed = address(new Silent());
+        refuse(e, StockSettlementLog.InvalidFeed.selector);
+        e.feed = address(new MalformedFeed());
+        refuse(e, StockSettlementLog.InvalidFeed.selector);
+        e.feed = address(0x01);
+        refuse(e, StockSettlementLog.InvalidFeed.selector);
+    }
+
+    function testRejectsRoundsThatDontDecode() public {
+        Entry memory e = entry();
+        e.feed = address(new ShortRounds());
+        refuse(e, StockSettlementLog.InvalidRound.selector);
+    }
+
+    function testRejectsRoundIdsWithoutAPhase() public {
+        Entry memory e = entry();
+        e.roundId = 3141;
+        feed.setRound(3141, ANSWER, PRICE_TIME - 1);
+        refuse(e, StockSettlementLog.InvalidRound.selector);
     }
 
     function testRecordsTheFeedsDecimals() public {
@@ -510,7 +565,9 @@ contract StockSettlementLogTest {
         bytes memory text = new bytes(1 + length % 32);
         bytes memory alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.";
         for (uint256 i; i < text.length; ++i) {
-            text[i] = alphabet[uint256(keccak256(abi.encode(seed, i))) % alphabet.length];
+            // The first character is a letter: 26 of the alphabet's 37.
+            uint256 range = i == 0 ? 26 : alphabet.length;
+            text[i] = alphabet[uint256(keccak256(abi.encode(seed, i))) % range];
         }
         Entry memory e = entry();
         e.symbol = bytes32(text);
@@ -542,6 +599,7 @@ contract StockSettlementLogTest {
 
     /// The README's rule, written apart from the contract's.
     function ticker(bytes32 symbol) private pure returns (bool) {
+        if (uint8(symbol[0]) < 65 || uint8(symbol[0]) > 90) return false;
         uint256 n;
         while (n < 32 && symbol[n] != 0) {
             bytes1 c = symbol[n];
