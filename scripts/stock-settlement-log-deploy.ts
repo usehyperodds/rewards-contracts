@@ -25,7 +25,8 @@ build first). It takes no key and sends no transaction.
   --publisher  The one address that may write records.
   --rpc        Robinhood Chain RPC. When given, the creation is simulated with eth_call and the report adds the
                runtime code hash to compare with the deployed contract, the deployment's gas and the gas of one
-               record (a real settlement from 10 Dec 2026, written to the simulated log through a state override).
+               record (a real settlement from 10 Dec 2026, written to the simulated log through a state override, which
+               reads that round from Chainlink's NVDA feed).
 
 Exit codes:
   0  Printed.
@@ -35,9 +36,9 @@ Exit codes:
 const OPTIONS = ["--publisher", "--rpc"];
 const CHAIN_ID = 4663;
 const RECORD_ABI = parseAbi([
-  "function record(uint64 outcome, bytes32 symbol, int256 strike, uint64 priceTime, uint8 side, address feed, uint80 roundId, int256 answer, uint8 verdict)",
+  "function record(uint64 outcome, bytes32 symbol, int256 strike, uint64 priceTime, uint8 side, address feed, uint80 roundId, uint8 verdict)",
 ]);
-// Outcome's "NVDA above 132.76 at Dec 10 21:00 UTC", settled No; Chainlink agreed.
+// Outcome's "NVDA above 132.76 at Dec 10 21:00 UTC", settled No (side 1); Chainlink agreed (verdict 0).
 const SAMPLE = [
   65_536n,
   stringToHex("NVDA", { size: 32 }),
@@ -46,7 +47,6 @@ const SAMPLE = [
   1,
   "0x379EC4f7C378F34a1B47E4F3cbeBCbAC3E8E9F15",
   18_446_744_073_709_554_757n,
-  12_569_109_766n,
   0,
 ] as const;
 // Where the simulated log sits for the record estimate; nothing is deployed there.
@@ -111,20 +111,24 @@ async function main() {
     try {
       runtime = (await client.call({ data: initCode, blockNumber: block })).data;
     } catch (error) {
-      if (error instanceof BaseError && error.walk((cause) => cause instanceof ExecutionRevertedError))
-        throw new ConfigError("The creation reverts on chain.");
+      if (reverted(error)) throw new ConfigError("The creation reverts on chain.");
       throw error;
     }
     if (!runtime || runtime === "0x") throw new ConfigError("The creation returned no code.");
     const [deployGas, recordGas] = await Promise.all([
       client.estimateGas({ data: initCode, blockNumber: block }),
-      client.estimateGas({
-        account: publisher,
-        to: SCRATCH,
-        data: encodeFunctionData({ abi: RECORD_ABI, functionName: "record", args: SAMPLE }),
-        stateOverride: [{ address: SCRATCH, code: runtime }],
-        blockNumber: block,
-      }),
+      client
+        .estimateGas({
+          account: publisher,
+          to: SCRATCH,
+          data: encodeFunctionData({ abi: RECORD_ABI, functionName: "record", args: SAMPLE }),
+          stateOverride: [{ address: SCRATCH, code: runtime }],
+          blockNumber: block,
+        })
+        .catch((error: unknown) => {
+          if (reverted(error)) throw new ConfigError("The sample record reverts on chain.");
+          throw error;
+        }),
     ]);
     Object.assign(report, {
       simulatedAtBlock: Number(block),
@@ -134,6 +138,10 @@ async function main() {
     });
   }
   console.log(JSON.stringify(report, null, 2));
+}
+
+function reverted(error: unknown): boolean {
+  return error instanceof BaseError && error.walk((cause) => cause instanceof ExecutionRevertedError) !== null;
 }
 
 main().catch((error: unknown) => {

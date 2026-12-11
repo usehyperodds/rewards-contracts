@@ -89,32 +89,43 @@ Contracts the swapper uses on Robinhood Chain:
 
 `StockSettlementLog` keeps a public record, on Robinhood Chain, of how each HIP-4 stock market settled against Chainlink's price for that stock on the same chain. Hyperodds checks every settled market whose underlying has a Chainlink feed: it reads the feed's round in effect at the market's price time and compares that answer with the side HIP-4 settled to. For stock markets on a Robinhood Chain feed, it then writes the check here, once per market. It is not deployed yet.
 
-A record is one `Recorded` event:
+The publisher calls `record(outcome, symbol, strike, priceTime, side, feed, roundId, verdict)`. The contract reads the round from the feed itself, so the answer in a record is always the feed's. Each record is one `Recorded` event:
 
 | Field | Meaning |
 | --- | --- |
 | `outcome` (indexed) | The HIP-4 outcome id. |
-| `symbol` (indexed) | The stock's ticker, ASCII and left-aligned in a `bytes32`: `bytes32("NVDA")`. |
+| `symbol` (indexed) | The stock's ticker, left-aligned in a `bytes32`: `bytes32("NVDA")`. Uppercase letters, digits and dots, then zero bytes. |
 | `feed` (indexed) | The Chainlink proxy read on Robinhood Chain. |
-| `strike` | The market's strike, in the feed's units: `decimals()` places, like `answer`. Every Chainlink feed on Robinhood Chain has 8. |
+| `strike` | The market's strike, in the feed's units: `decimals` places. |
+| `decimals` | The feed's `decimals()` when the record was written. |
 | `priceTime` | When the market's price was taken, in unix seconds. |
 | `side` | The side HIP-4 settled to: `0` Yes, `1` No. |
 | `roundId` | The round in effect at `priceTime`. Zero when the feed had none. |
-| `answer` | That round's answer, as `getRoundData` returns it. Zero when there is no round. |
+| `answer` | That round's answer, read from the feed. Zero when there is no round. |
 | `verdict` | `0` agrees, `1` other side, `2` too close to call, `3` not checkable. |
 
-The markets are "above" markets: Yes when the price at `priceTime` is above the strike. A verdict also allows for the gap between the feed and the price HIP-4 settles on, the feed's heartbeat and the market's hours, so an answer within that band of the strike is too close to call, and a price time well after the close is not checkable. The contract cannot see those inputs. It refuses only records that contradict themselves: an "agrees" or "other side" verdict that the answer and strike rule out, a round without a positive answer, or a missing round on any verdict but "not checkable".
+The markets are "above" markets: Yes when the price at `priceTime` is above the strike. Hyperodds' verdict also allows for the usual gap between the feed and the price HIP-4 settles on, the feed's heartbeat and the market's hours. So a strike within that band of the answer is too close to call, and so is a round older than the feed's heartbeat, whatever its distance from the strike; a price time well after the market's close is not checkable. The contract cannot see those inputs. For "agrees" and "other side" it checks only that the answer and strike put the market on that side.
 
-To check a record, read its round on the feed it names and compare:
+Before writing, the contract requires that:
+
+- the round exists on the feed with a positive answer, was written at or before `priceTime`, and the next round in the same phase was written after it (or does not exist yet);
+- a record without a round is "not checkable";
+- the feed answers `decimals()`, the strike is positive, the price time is not zero or in the future, and the ticker has the form above.
+
+Chainlink numbers a proxy's rounds by phase, `phaseId << 64 | aggregatorRound`. When a feed moves to a new phase, the contract sees only the old phase's rounds, so it cannot tell whether the new phase's first round came before the price time. The feed address is the publisher's to choose: check that it is Chainlink's proxy for the stock on [data.chain.link](https://data.chain.link/feeds/robinhood/mainnet).
+
+To check a record, read its round and the next one on the feed it names:
 
 ```sh
 cast call <feed> "getRoundData(uint80)(uint80,int256,uint256,uint256,uint80)" <roundId> \
   --rpc-url https://rpc.mainnet.chain.robinhood.com
 ```
 
-The answer must match, its `updatedAt` must be at or before `priceTime`, and the next round's `updatedAt` must be after it. Find a market's record with `eth_getLogs`, filtering on the log's address and the outcome id as the first topic. `recordedAt(outcome)` returns when it was recorded, or zero.
+The answer must match the record and its `updatedAt` (the fourth value) must be at or before `priceTime`. The next round, `roundId + 1`, must have been written after `priceTime`; if the recorded round is still the latest, the next one reads as zeros. At a phase change, also read the next phase's first round.
 
-Only the publisher fixed at deployment can write. A second record for an outcome reverts with `AlreadyRecorded(outcome)`. Other refusals: `Unauthorized`, `InvalidSymbol` (empty), `InvalidStrike` (zero or negative), `InvalidPriceTime` (zero or in the future), `InvalidFeed` (no code), `InvalidRound` and `VerdictContradicted`. There is no admin, upgrade path or way to change or remove a record, and the contract holds no funds. The publisher can stop writing or leave markets out; it cannot rewrite what is there.
+To find a market's record, query `Recorded` logs on the log's address. Topic 0 is the event signature, `keccak256("Recorded(uint64,bytes32,address,int256,uint8,uint64,uint8,uint80,int256,uint8)")`, topic 1 the outcome id, topic 2 the ticker and topic 3 the feed. The public RPC allows 10,000,000 blocks per log query, about 12 days on this chain, so search from the log's deployment block in steps of that size. `recordedAt(outcome)` returns the unix time a market was recorded, or zero.
+
+Only the publisher fixed at deployment can write. A second record for an outcome reverts with `AlreadyRecorded(outcome)`. Other refusals: `Unauthorized`, `InvalidSymbol`, `InvalidStrike` (zero or negative), `InvalidPriceTime` (zero or in the future), `InvalidFeed` (no code, or no `decimals()`), `InvalidRound` (the feed has no such round, or no positive answer for it, or a record without a round is not "not checkable"), `RoundNotInEffect` and `VerdictContradicted`. There is no admin, upgrade path or way to change or remove a record, and the contract holds no funds. The publisher can stop writing or leave markets out; it cannot rewrite what is there.
 
 `scripts/stock-settlement-log-deploy.ts` prints the constructor arguments and code hashes for a given publisher. With `--rpc` it simulates the creation on Robinhood Chain and estimates the deployment and one record. It takes no key and sends no transaction.
 
@@ -145,7 +156,7 @@ REWARDS_BASE_FORK_RPC=https://mainnet.base.org \
 
 The Safe fork suite creates test Safes using the deployed factory and checks owner, module, delegatecall and refund paths. The UMA fork suite checks the current identifier/collateral and a real OOv3 assertion, challenge period, settlement and bond refund. It uses synthetic evidence and does not validate production reward inputs. The transport fork test submits a data-only message through the actual Base router on a local fork; it does not test real cross-chain delivery or a production CRE workflow. Local suites cover claims, reserve accounting, validator signatures, message authentication, domain separation, replay and fee handling.
 
-The stock swapper fork suite delivers a test settlement to the live vault through the verifier's CCIP router, claims it for fresh holders, buys NVDA, TSLA and SPY at the amounts QuoterV2 gives and checks refusals, including a reentry attempt from a real pool. It runs at the RPC's latest block. The stock settlement log fork suite records two stock markets that settled on 10 Dec 2026 from a fresh publisher key, then reads each record's round back from the live Chainlink feed and checks the answer and that the round was in effect at the price time. To pin a block, run `anvil --fork-url <rpc> --fork-block-number <n>` against an archive RPC and point `REWARDS_FORK_RPC` at it; the public endpoint keeps only recent state.
+The stock swapper fork suite delivers a test settlement to the live vault through the verifier's CCIP router, claims it for fresh holders, buys NVDA, TSLA and SPY at the amounts QuoterV2 gives and checks refusals, including a reentry attempt from a real pool. It runs at the RPC's latest block. The stock settlement log fork suite records four stock markets that settled in December 2026 (agrees, too close to call, not checkable) from a fresh publisher key, reads each record's round back from the live Chainlink feed and checks the answer and that the round was in effect at the price time. It also checks the refusals of a duplicate, a round written after the price time, a superseded round, a round the feed does not have and a contradicted verdict. To pin a block, run `anvil --fork-url <rpc> --fork-block-number <n>` against an archive RPC and point `REWARDS_FORK_RPC` at it; the public endpoint keeps only recent state.
 
 `artifacts/rewards-standard-input.json` is the Solidity standard JSON input for independent compilation and explorer verification. `artifacts/rewards.json` contains ABI, creation/runtime bytecode and immutable-reference offsets. `bash build.sh` regenerates both from the public source. The standalone checker additionally uses the fixed FeeSplitter runtime and its immutable offsets in `artifacts/fee-splitter-runtime.json`.
 
