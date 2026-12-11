@@ -1,0 +1,12 @@
+{
+  "contract": "StockSettlementLog",
+  "chainId": 4663,
+  "address": "0xf7F8cebA6e6A511351F42ea64BadD649e7147680",
+  "transaction": "0x5b4a7cb225421bb405f8363cdb5215098227fb3e9b1ba6bc1a2f26bb1c890880",
+  "block": 135157520,
+  "deployer": "0xEf538F35fB4937E38C8805256AF0423EE6Ec9E7b",
+  "publisher": "0xEf538F35fB4937E38C8805256AF0423EE6Ec9E7b",
+  "initCodeHash": "0x4a5b389c1969060adcbc54b96616b3cfd0ce2150a296d2b8ee641beeb75e8d9b",
+  "runtimeCodeHash": "0x7a8f771c9a56b40e2dfae5c6af5405974225045c14e155cfff9acee504287d2f",
+  "sourcify": "https://sourcify.dev/server/v2/contract/4663/0xf7F8cebA6e6A511351F42ea64BadD649e7147680"
+}
