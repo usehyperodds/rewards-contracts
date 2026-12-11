@@ -35,6 +35,8 @@ describe("stock settlement log deploy plan", () => {
       [[], /--publisher is required/],
       [["--publisher", "0x0000000000000000000000000000000000000000"], /not a nonzero address/],
       [["--publisher", "0x1234"], /not a nonzero address/],
+      [["--publisher", "0x8dcE22f38dD0fF76BE4d66df9c554c0Db0B25E17"], /valid checksum/],
+      [[`--publisher=${PUBLISHER}`], /Write --publisher <value>, with a space/],
       [["--publisher", PUBLISHER, "--rpc", "ftp://example.com"], /must be an http or https URL/],
       [["--publisher"], /needs a value/],
       [["--publisher", PUBLISHER, "--publisher", PUBLISHER], /given twice/],

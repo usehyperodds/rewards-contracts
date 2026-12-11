@@ -112,27 +112,31 @@ Before writing, the contract requires that:
 - a record without a round is "not checkable";
 - the feed answers `decimals()`, the strike is positive, the price time is not zero or in the future, and the ticker has the form above.
 
-Chainlink numbers a proxy's rounds `phaseId << 64 | aggregatorRound`. When a feed moves to a new phase (`phaseId()` on the proxy goes up), the contract sees only the recorded round's phase, so it cannot tell whether the new phase's first round came before the price time. The feed address is the publisher's to choose: check that it is Chainlink's proxy for the stock on [data.chain.link](https://data.chain.link/feeds/robinhood/mainnet). Some proxies describe themselves with an `RH` prefix (`RHNVDA / USD`).
+Chainlink numbers a proxy's rounds `phaseId << 64 | aggregatorRound`. When a feed moves to a new phase (`phaseId()` on the proxy goes up), the contract sees only the recorded round's phase, so it cannot tell whether the new phase's first round came before the price time. The feed address is the publisher's to choose: check that it is Chainlink's proxy for the stock on [data.chain.link](https://data.chain.link/feeds/robinhood/mainnet). Descriptions vary (`RHNVDA / USD`, `Robinhood SPCX / USD`), so match the proxy by its address.
 
 A record for outcome 65536, "NVDA above 132.76 at Dec 10 21:00 UTC", settled No, read on the NVDA feed (8 decimals, so `cast parse-units 132.76 8` gives the strike):
 
 ```sh
 cast send <log> "record(uint64,bytes32,int256,uint64,uint8,address,uint80,uint8)" \
   65536 $(cast --format-bytes32-string NVDA) 13276000000 1796936400 1 \
-  0x379EC4f7C378F34a1B47E4F3cbeBCbAC3E8E9F15 18446744073709554757 0 --private-key <publisher key>
+  0x379EC4f7C378F34a1B47E4F3cbeBCbAC3E8E9F15 18446744073709554757 0 \
+  --rpc-url https://rpc.mainnet.chain.robinhood.com --private-key <publisher key>
 ```
+
+`priceTime` is unix seconds: `date -u -d '2026-12-10 21:00:00' +%s` gives 1796936400 (on macOS, `date -u -j -f '%Y-%m-%d %H:%M:%S' '2026-12-10 21:00:00' +%s`).
 
 A strike in the wrong units is refused only when it puts the market on the wrong side of an "agrees" or "other side" verdict (`VerdictContradicted`); compare it with `decimals` when reading. A side above 1 or a verdict above 3 reverts without data: the ABI decoder refuses it before the contract runs.
 
 To find a market's record, filter `Recorded` logs on the log's address and the outcome:
 
 ```sh
-cast logs --address <log> --from-block <deployment block> \
+cast logs --address <log> --from-block <start> --to-block <start + 9999999> \
   "Recorded(uint64 indexed,bytes32 indexed,address indexed,int256,uint8,uint64,uint8,uint80,int256,uint8)" 65536 \
   --rpc-url https://rpc.mainnet.chain.robinhood.com
+cast decode-abi "f()(int256,uint8,uint64,uint8,uint80,int256,uint8)" <data>
 ```
 
-The signature needs `indexed` on the first three fields, or the outcome is not used as a filter. Topic 0 is `0x73ec75698d99a8889f2ae60850052c3c3d728fa33fcba648d6c6c2df3fc279ea`, topic 1 the outcome, topic 2 the ticker and topic 3 the feed; the data decodes as `(int256,uint8,uint64,uint8,uint80,int256,uint8)`. The public RPC allows 10,000,000 blocks per log query, about 12 days on this chain, so search from the deployment block in steps of that size. `recordedAt(outcome)` returns the unix time a market was recorded, or zero.
+The signature needs `indexed` on the first three fields, or the outcome is not used as a filter. Topic 0 is `0x73ec75698d99a8889f2ae60850052c3c3d728fa33fcba648d6c6c2df3fc279ea`, topic 1 the outcome, topic 2 the ticker and topic 3 the feed; the data decodes as `(int256,uint8,uint64,uint8,uint80,int256,uint8)`, and `cast parse-bytes32-string` reads topic 2. The public RPC allows 10,000,000 blocks per log query, about 12 days on this chain, so search from the deployment block in steps of that size. `recordedAt(outcome)` returns the unix time a market was recorded, or zero.
 
 To check a record, read its round and the next one on the feed it names:
 
@@ -141,9 +145,9 @@ cast call <feed> "getRoundData(uint80)(uint80,int256,uint256,uint256,uint80)" <r
   --rpc-url https://rpc.mainnet.chain.robinhood.com
 ```
 
-The answer must match the record and its `updatedAt` (the fourth value) must be at or before `priceTime`. The next round, `roundId + 1`, must have been written after `priceTime`; if the recorded round is the phase's latest, the next id answers with zero times or reverts. If `phaseId()` is above the recorded round's phase, also read the next phase's first round, `(phase + 1) << 64 | 1`.
+The answer must match the record and its `updatedAt` (the fourth value) must be at or before `priceTime`. The next round, `roundId + 1`, must have been written after `priceTime`; if the recorded round is the phase's latest, the next id answers with zero times or reverts. Round ids overflow shell arithmetic, so compute the next one with `echo '<roundId> + 1' | bc`. If `phaseId()` is above the recorded round's phase (`cast shr <roundId> 64`), also read the next phase's first round, `(phase + 1) << 64 | 1`.
 
-Only the publisher fixed at deployment can write. A second record for an outcome reverts with `AlreadyRecorded(outcome)`. Other refusals: `Unauthorized`, `InvalidSymbol`, `InvalidStrike` (zero or negative), `InvalidPriceTime` (zero or in the future), `InvalidFeed` (no `decimals()` that fits a `uint8`), `InvalidRound` (no phase in the id, no such round or no positive answer for it, or a zero round with any verdict but "not checkable"), `RoundNotInEffect` and `VerdictContradicted`. The constructor reverts with `InvalidPublisher` for the zero address. There is no admin, upgrade path or way to change or remove a record, and the contract holds no funds. The publisher can stop writing or leave markets out; it cannot rewrite what is there.
+Only the publisher fixed at deployment can write. A second record for an outcome reverts with `AlreadyRecorded(outcome)`. Other refusals: `Unauthorized`, `InvalidSymbol`, `InvalidStrike` (zero or negative), `InvalidPriceTime` (zero or in the future), `InvalidFeed` (no `decimals()` that fits a `uint8`; any token passes this, so the feed is the reader's to check), `InvalidRound` (no phase in the id, no such round or no positive answer for it, or a zero round with any verdict but "not checkable"), `RoundNotInEffect` and `VerdictContradicted`. The constructor reverts with `InvalidPublisher` for the zero address. Selectors: `InvalidPublisher` 0x28eaff96, `Unauthorized` 0x82b42900, `AlreadyRecorded` 0xf6b9daca, `InvalidSymbol` 0x04119bc4, `InvalidStrike` 0x9a5818d8, `InvalidPriceTime` 0xc6003fa4, `InvalidFeed` 0x1f86e170, `InvalidRound` 0xa2b52a54, `RoundNotInEffect` 0x70ce7eb5, `VerdictContradicted` 0x170cb100. There is no admin, upgrade path or way to change or remove a record, and the contract holds no funds. The publisher can stop writing or leave markets out; it cannot rewrite what is there.
 
 `scripts/stock-settlement-log-deploy.ts` prints the constructor arguments and code hashes for a given publisher. With `--rpc` it simulates the creation on Robinhood Chain and estimates the deployment and one record. It takes no key and sends no transaction. The deployment itself is one creation transaction with the publisher as the only argument:
 

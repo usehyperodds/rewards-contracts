@@ -40,7 +40,8 @@ contract StockSettlementLog {
     /// @notice When each HIP-4 outcome was recorded, in unix seconds; zero if it has not been.
     mapping(uint64 outcome => uint256) public recordedAt;
 
-    /// @param symbol The stock's ticker, ASCII and left-aligned: bytes32("NVDA").
+    /// @param symbol The stock's ticker, left-aligned: an uppercase letter, then uppercase letters, digits and dots,
+    /// then zero bytes: bytes32("NVDA").
     /// @param strike In the feed's units: `decimals` places, as `answer`.
     /// @param side The side HIP-4 settled the market to.
     /// @param roundId The round in effect at `priceTime`; zero, with a zero answer, when the feed had none.
@@ -73,6 +74,8 @@ contract StockSettlementLog {
         publisher = publisher_;
     }
 
+    /// @notice Writes one market's check, once. Arguments are as in `Recorded`; the answer and decimals are read
+    /// from `feed`.
     /// @param roundId The feed's round in effect at `priceTime`, or zero for a "not checkable" market whose feed
     /// had no round yet.
     function record(

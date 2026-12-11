@@ -69,7 +69,9 @@ async function main() {
       throw new ConfigError(
         /^--[a-z0-9-]{1,32}$/.test(key)
           ? `Unknown option ${key}.`
-          : `Argument ${i + 1} is not an option. Each value follows its option.`,
+          : /^--[a-z0-9-]{1,32}=/.test(key)
+            ? `Write ${key.slice(0, key.indexOf("="))} <value>, with a space.`
+            : `Argument ${i + 1} is not an option. Each value follows its option.`,
       );
     if (value === undefined || OPTIONS.includes(value)) throw new ConfigError(`${key} needs a value.`);
     if (options.has(key)) throw new ConfigError(`${key} is given twice.`);
@@ -77,8 +79,9 @@ async function main() {
   }
   const given = options.get("--publisher");
   if (!given) throw new ConfigError("--publisher is required.");
-  if (!isAddress(given, { strict: false }) || /^0x0{40}$/i.test(given))
-    throw new ConfigError("--publisher is not a nonzero address.");
+  // The publisher can never change, so a mixed-case address must carry a valid checksum.
+  if (!isAddress(given, { strict: true }) || /^0x0{40}$/i.test(given))
+    throw new ConfigError("--publisher is not a nonzero address with a valid checksum.");
   const publisher = getAddress(given);
   const rpc = options.get("--rpc");
   if (rpc !== undefined && (!URL.canParse(rpc) || !["http:", "https:"].includes(new URL(rpc).protocol)))
