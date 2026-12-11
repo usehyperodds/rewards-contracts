@@ -65,21 +65,14 @@ contract Silent {
     fallback() external {}
 }
 
-/// A feed whose decimals don't fit a uint8 and whose rounds come back too short to decode.
+/// A feed whose decimals do not fit a uint8.
 contract MalformedFeed {
     function decimals() external pure returns (uint256) {
         return 300;
     }
-
-    fallback() external {
-        assembly {
-            mstore(0, 1)
-            return(0, 64)
-        }
-    }
 }
 
-/// Answers decimals() with 8 and every round with fewer bytes than a round.
+/// Reports 8 decimals and answers every round with 64 bytes, too short to decode.
 contract ShortRounds {
     function decimals() external pure returns (uint8) {
         return 8;
@@ -139,12 +132,12 @@ contract StockSettlementLogTest {
         vm.warp(NOW);
         log = new StockSettlementLog(address(this));
         feed = new MockFeed();
-        // NVDA's round in effect at 21:00 UTC on 10 Dec 2026, written 122 s before, and the one after it.
+        // NVDA's round in effect at Dec 10 21:00 UTC, written 122 s before, and the one after it.
         feed.setRound(ROUND, ANSWER, PRICE_TIME - 122);
         feed.setRound(ROUND + 1, 124_92966740, PRICE_TIME + 1348);
     }
 
-    /// Outcome's NVDA above 132.76 at 21:00 UTC on 10 Dec 2026, settled No; Chainlink read 125.69109766.
+    /// Outcome 65536, "NVDA above 132.76 at Dec 10 21:00 UTC", settled No; Chainlink read 125.69109766.
     function entry() private view returns (Entry memory) {
         return Entry(
             65_536,
@@ -167,7 +160,7 @@ contract StockSettlementLogTest {
         submit(e);
     }
 
-    /// Records `e`, checking every emitted field and that the market can't be recorded again.
+    /// Records `e`, checking every emitted field and that the market cannot be recorded again.
     function recordVerbatim(Entry memory e, int256 answer) private {
         vm.expectEmit(true, true, true, true, address(log));
         emit Recorded(
@@ -297,7 +290,7 @@ contract StockSettlementLogTest {
         recordVerbatim(e, 1);
     }
 
-    function testRejectsSymbolsThatArentLeftAlignedTickers() public {
+    function testRejectsSymbolsThatAreNotLeftAlignedTickers() public {
         Entry memory e = entry();
         bytes32[9] memory bad = [
             bytes32(0),
@@ -358,7 +351,7 @@ contract StockSettlementLogTest {
         refuse(e, StockSettlementLog.InvalidFeed.selector);
     }
 
-    function testRejectsRoundsThatDontDecode() public {
+    function testRejectsRoundsThatDoNotDecode() public {
         Entry memory e = entry();
         e.feed = address(new ShortRounds());
         refuse(e, StockSettlementLog.InvalidRound.selector);
@@ -390,7 +383,7 @@ contract StockSettlementLogTest {
         recordVerbatim(e, 0);
     }
 
-    function testRejectsRoundsTheFeedDoesntHave() public {
+    function testRejectsRoundsTheFeedDoesNotHave() public {
         Entry memory e = entry();
         e.roundId = ROUND + 2;
         refuse(e, StockSettlementLog.InvalidRound.selector);
@@ -607,7 +600,6 @@ contract StockSettlementLogTest {
             if (!ok) return false;
             ++n;
         }
-        if (n == 0) return false;
         for (uint256 i = n; i < 32; ++i) {
             if (symbol[i] != 0) return false;
         }

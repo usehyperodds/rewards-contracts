@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.36;
 
-interface ChainlinkFeed {
+interface IChainlinkFeed {
     function decimals() external view returns (uint8);
     function getRoundData(uint80 roundId)
         external
@@ -10,14 +10,14 @@ interface ChainlinkFeed {
 }
 
 /// @notice How each HIP-4 stock market settled against Chainlink's price on this chain, one record per market.
-/// @dev Append-only: a record cannot be changed or removed, and there is no admin, upgrade or funds. Only
+/// @dev Append-only, with no admin, no upgrade and no funds: a record cannot be changed or removed. Only
 /// `publisher`, fixed at deployment, can write. Records live in `Recorded` events; storage keeps only when each
 /// market was recorded, which is what refuses a second record.
 ///
-/// The contract reads the named round from the feed itself: the answer in a record is the feed's, and the round
-/// was the one in effect at the price time as far as the feed's current phase shows (the next round in the same
-/// phase came after it). The feed address is the publisher's to choose, so a reader still checks that it is
-/// Chainlink's proxy for the stock.
+/// The contract reads the named round from the feed, so a record's answer is the feed's, and checks that the round
+/// was in effect at `priceTime`: written at or before it, with the next round in the same phase written after it.
+/// The feed address is the publisher's to choose, so a reader still checks that it is Chainlink's proxy for the
+/// stock.
 ///
 /// Markets are "above" markets: Yes when the price at `priceTime` is above `strike`. The publisher's verdict also
 /// allows for the gap between the feed and the price HIP-4 settles on, the feed's heartbeat and market hours, which
@@ -104,19 +104,19 @@ contract StockSettlementLog {
         emit Recorded(outcome, symbol, feed, strike, decimals, priceTime, side, roundId, answer, verdict);
     }
 
-    /// @dev Calls are made low-level so that an address that isn't a feed (no code, or answers that don't decode)
+    /// @dev Calls are made low-level so that an address that is not a feed (no code, or answers that do not decode)
     /// fails with this contract's errors rather than an empty revert.
     function decimalsOf(address feed) private view returns (uint8) {
-        (bool ok, bytes memory ret) = feed.staticcall(abi.encodeCall(ChainlinkFeed.decimals, ()));
+        (bool ok, bytes memory ret) = feed.staticcall(abi.encodeCall(IChainlinkFeed.decimals, ()));
         if (!ok || ret.length != 32) revert InvalidFeed();
         uint256 d = abi.decode(ret, (uint256));
         if (d > type(uint8).max) revert InvalidFeed();
         return uint8(d);
     }
 
-    /// @dev A proxy numbers its rounds `phaseId << 64 | aggregatorRound`, phases from 1. Past a phase's last round
-    /// the proxy answers the next id with zero times, or reverts, which leaves the round in effect; a round followed
-    /// by a later phase's first round before `priceTime` is not caught here.
+    /// @dev A proxy numbers its rounds `phaseId << 64 | aggregatorRound`, phases from 1. For a phase's latest round
+    /// the next id reads as zero or reverts, so the round counts as in effect. A later phase's first round before
+    /// `priceTime` is not caught here.
     function answerAt(address feed, uint80 roundId, uint64 priceTime) private view returns (int256) {
         if (roundId >> 64 == 0) revert InvalidRound();
         (uint256 id, int256 answer, uint256 updatedAt) = roundOf(feed, roundId);
@@ -129,7 +129,7 @@ contract StockSettlementLog {
 
     /// @dev Zeros when the call fails or returns too little.
     function roundOf(address feed, uint80 roundId) private view returns (uint256 id, int256 answer, uint256 updatedAt) {
-        (bool ok, bytes memory ret) = feed.staticcall(abi.encodeCall(ChainlinkFeed.getRoundData, (roundId)));
+        (bool ok, bytes memory ret) = feed.staticcall(abi.encodeCall(IChainlinkFeed.getRoundData, (roundId)));
         if (!ok || ret.length < 160) return (0, 0, 0);
         (id, answer,, updatedAt,) = abi.decode(ret, (uint256, int256, uint256, uint256, uint256));
     }

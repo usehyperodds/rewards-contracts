@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.36;
 
-import {ChainlinkFeed, StockSettlementLog} from "../src/StockSettlementLog.sol";
+import {IChainlinkFeed, StockSettlementLog} from "../src/StockSettlementLog.sol";
 
 interface LogForkVm {
     function createSelectFork(string calldata rpcUrl) external returns (uint256);
@@ -21,12 +21,12 @@ interface LogForkVm {
     }
 }
 
-interface FeedDescription {
+interface IFeedDescription {
     function description() external view returns (string memory);
 }
 
-/// Records four HIP-4 stock markets that settled in December 2026 on a Robinhood Chain fork, one for each way a
-/// check reads, then reads each record's round back from the live feed, as anyone checking the log would.
+/// Records four HIP-4 stock markets settled in December 2026 (two that agree, one too close to call, one outside
+/// market hours) on a Robinhood Chain fork, then reads each round back from the live feed, as a reader would.
 /// @dev Runs at the RPC's latest block; rounds stay readable through the proxy, so any later block works. The
 /// publisher is a fresh key: anvil's default accounts carry EIP-7702 delegations on chain 4663.
 contract StockSettlementLogForkTest {
@@ -63,7 +63,7 @@ contract StockSettlementLogForkTest {
         log = new StockSettlementLog(publisher);
     }
 
-    /// Outcome's "NVDA above 132.76 at Dec 10 21:00 UTC", settled No: Chainlink agrees.
+    /// Outcome 65536, "NVDA above 132.76 at Dec 10 21:00 UTC", settled No: Chainlink agrees.
     function nvdaAgrees() private pure returns (Settled memory) {
         return Settled(
             65_536,
@@ -78,7 +78,7 @@ contract StockSettlementLogForkTest {
         );
     }
 
-    /// Outcome's "SPCX above 137.95 at Dec 10 21:00 UTC", settled Yes: Chainlink agrees.
+    /// Outcome 65540, "SPCX above 137.95 at Dec 10 21:00 UTC", settled Yes: Chainlink agrees.
     function spcxAgrees() private pure returns (Settled memory) {
         return Settled(
             65_540,
@@ -93,7 +93,7 @@ contract StockSettlementLogForkTest {
         );
     }
 
-    /// Outcome's "NVDA above 130.88 at Dec 8 21:00 UTC", settled No: the strike sat 0.4% from Chainlink's answer.
+    /// Outcome 62945, "NVDA above 130.88 at Dec 8 21:00 UTC", settled No: the strike sat 0.4% from Chainlink's answer.
     function nvdaTooClose() private pure returns (Settled memory) {
         return Settled(
             62_945,
@@ -108,7 +108,7 @@ contract StockSettlementLogForkTest {
         );
     }
 
-    /// Outcome's "NVDA above 139.01 at Dec 5 21:00 UTC", a Saturday, settled No: the feed held Friday's close.
+    /// Outcome 58892, "NVDA above 139.01 at Dec 5 21:00 UTC", a Saturday, settled No: the feed held Friday's close.
     function nvdaClosed() private pure returns (Settled memory) {
         return Settled(
             58_892,
@@ -134,7 +134,7 @@ contract StockSettlementLogForkTest {
         require(entry.emitter == address(log) && entry.topics.length == 4, "a Recorded event");
         require(uint64(uint256(entry.topics[1])) == expected.outcome, "outcome");
         require(entry.topics[2] == expected.symbol, "symbol");
-        ChainlinkFeed feed = ChainlinkFeed(address(uint160(uint256(entry.topics[3]))));
+        IChainlinkFeed feed = IChainlinkFeed(address(uint160(uint256(entry.topics[3]))));
         require(address(feed) == expected.feed, "feed");
         (
             int256 strike,
@@ -163,8 +163,8 @@ contract StockSettlementLogForkTest {
 
     function testRecordsRealSettlementsAndReadsTheirRoundsBack() public {
         require(
-            keccak256(bytes(FeedDescription(NVDA_FEED).description())) == keccak256("RHNVDA / USD")
-                && keccak256(bytes(FeedDescription(SPCX_FEED).description())) == keccak256("Robinhood SPCX / USD"),
+            keccak256(bytes(IFeedDescription(NVDA_FEED).description())) == keccak256("RHNVDA / USD")
+                && keccak256(bytes(IFeedDescription(SPCX_FEED).description())) == keccak256("Robinhood SPCX / USD"),
             "Chainlink's Robinhood Chain feeds"
         );
         Settled[4] memory all = [nvdaClosed(), nvdaTooClose(), nvdaAgrees(), spcxAgrees()];
@@ -180,42 +180,29 @@ contract StockSettlementLogForkTest {
         }
     }
 
-    function testRefusesDuplicatesWrongRoundsAndContradictionsWithRealRounds() public {
-        submit(nvdaAgrees());
-        Settled memory again = nvdaAgrees();
-        again.verdict = StockSettlementLog.Verdict.TooClose;
+    function refuse(Settled memory s, bytes memory error) private {
         vm.prank(publisher);
-        vm.expectRevert(abi.encodeWithSelector(StockSettlementLog.AlreadyRecorded.selector, uint64(65_536)));
-        log.record(
-            again.outcome,
-            again.symbol,
-            again.strike,
-            again.priceTime,
-            again.side,
-            again.feed,
-            again.roundId,
-            again.verdict
-        );
+        vm.expectRevert(error);
+        log.record(s.outcome, s.symbol, s.strike, s.priceTime, s.side, s.feed, s.roundId, s.verdict);
+    }
 
-        Settled memory s = spcxAgrees();
+    function testRejectsBadRecordsAgainstRealRounds() public {
+        submit(nvdaAgrees());
+        Settled memory s = nvdaAgrees();
+        s.verdict = StockSettlementLog.Verdict.TooClose;
+        refuse(s, abi.encodeWithSelector(StockSettlementLog.AlreadyRecorded.selector, uint64(65_536)));
+
+        s = spcxAgrees();
         s.roundId += 1;
-        vm.prank(publisher);
-        vm.expectRevert(StockSettlementLog.RoundNotInEffect.selector);
-        log.record(s.outcome, s.symbol, s.strike, s.priceTime, s.side, s.feed, s.roundId, s.verdict);
+        refuse(s, abi.encodeWithSelector(StockSettlementLog.RoundNotInEffect.selector));
         s.roundId -= 2;
-        vm.prank(publisher);
-        vm.expectRevert(StockSettlementLog.RoundNotInEffect.selector);
-        log.record(s.outcome, s.symbol, s.strike, s.priceTime, s.side, s.feed, s.roundId, s.verdict);
+        refuse(s, abi.encodeWithSelector(StockSettlementLog.RoundNotInEffect.selector));
         s.roundId = uint80(7 << 64) | 1;
-        vm.prank(publisher);
-        vm.expectRevert(StockSettlementLog.InvalidRound.selector);
-        log.record(s.outcome, s.symbol, s.strike, s.priceTime, s.side, s.feed, s.roundId, s.verdict);
+        refuse(s, abi.encodeWithSelector(StockSettlementLog.InvalidRound.selector));
 
         s = spcxAgrees();
         s.side = StockSettlementLog.Side.No;
-        vm.prank(publisher);
-        vm.expectRevert(StockSettlementLog.VerdictContradicted.selector);
-        log.record(s.outcome, s.symbol, s.strike, s.priceTime, s.side, s.feed, s.roundId, s.verdict);
+        refuse(s, abi.encodeWithSelector(StockSettlementLog.VerdictContradicted.selector));
 
         s = spcxAgrees();
         vm.expectRevert(StockSettlementLog.Unauthorized.selector);

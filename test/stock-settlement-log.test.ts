@@ -14,7 +14,7 @@ function run(...args: string[]) {
 }
 
 describe("stock settlement log deploy plan", () => {
-  test.skipIf(!existsSync(artifact))("prints the creation for the publisher from the compiled contract", () => {
+  test.skipIf(!existsSync(artifact))("prints the deploy plan for the publisher from the compiled contract", () => {
     const r = run("--publisher", PUBLISHER);
     expect(r.code).toBe(0);
     const plan = JSON.parse(r.out);

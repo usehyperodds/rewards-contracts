@@ -23,14 +23,14 @@ Prints what deploying StockSettlementLog(publisher) would send, from the compile
 build first). It takes no key and sends no transaction.
 
   --publisher  The one address that may write records.
-  --rpc        Robinhood Chain RPC. When given, the creation is simulated with eth_call and the report adds the
-               runtime code hash to compare with the deployed contract, the deployment's gas and the gas of one
-               record (a real settlement from 10 Dec 2026, written to the simulated log through a state override, which
-               reads that round from Chainlink's NVDA feed).
+  --rpc        Robinhood Chain RPC. When given, the creation is simulated with eth_call. The report adds the
+               runtime code hash to compare with the deployed contract, and gas for the deployment and for one
+               record (the Dec 10 NVDA settlement, written to the simulated log through a state override).
 
 Exit codes:
   0  Printed.
-  2  Invalid arguments, compiled artifact or chain, or the creation reverts. The reason is on stderr.
+  2  Invalid arguments, compiled artifact or chain, or the creation or sample record reverts. The reason is on
+     stderr.
   3  An RPC read failed. The message on stderr leaves out the RPC URL.`;
 
 const OPTIONS = ["--publisher", "--rpc"];
@@ -38,7 +38,7 @@ const CHAIN_ID = 4663;
 const RECORD_ABI = parseAbi([
   "function record(uint64 outcome, bytes32 symbol, int256 strike, uint64 priceTime, uint8 side, address feed, uint80 roundId, uint8 verdict)",
 ]);
-// Outcome's "NVDA above 132.76 at Dec 10 21:00 UTC", settled No (side 1); Chainlink agreed (verdict 0).
+// Outcome 65536, "NVDA above 132.76 at Dec 10 21:00 UTC", settled No (side 1); Chainlink agreed (verdict 0).
 const SAMPLE = [
   65_536n,
   stringToHex("NVDA", { size: 32 }),
