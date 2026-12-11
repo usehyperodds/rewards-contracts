@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.36;
 
-import {StockSettlementLog} from "../src/StockSettlementLog.sol";
+import {IChainlinkFeed, StockSettlementLog} from "../src/StockSettlementLog.sol";
 
 interface LogVm {
     function prank(address sender) external;
     function warp(uint256 timestamp) external;
-    function expectRevert() external;
     function expectRevert(bytes4 selector) external;
     function expectRevert(bytes calldata data) external;
     function expectEmit(bool topic1, bool topic2, bool topic3, bool data, address emitter) external;
@@ -83,6 +82,108 @@ contract ShortRounds {
             mstore(0, 1)
             return(0, 64)
         }
+    }
+}
+
+/// Reverts every call with one word, as long as a decimals answer.
+contract RevertsWithAWord {
+    fallback() external {
+        assembly {
+            mstore(0, 8)
+            revert(0, 32)
+        }
+    }
+}
+
+/// Answers every call with two words: decimals that decode, followed by a word too many.
+contract LongDecimals {
+    fallback() external {
+        assembly {
+            mstore(0, 8)
+            mstore(32, 0)
+            return(0, 64)
+        }
+    }
+}
+
+/// Reports 8 decimals and refuses every round, with revert data shaped like a round written at time 1.
+contract RevertsWithARound {
+    function decimals() external pure returns (uint8) {
+        return 8;
+    }
+
+    function getRoundData(uint80 roundId) external pure returns (uint80, int256, uint256, uint256, uint80) {
+        bytes memory round = abi.encode(roundId, int256(1), uint256(1), uint256(1), roundId);
+        assembly {
+            revert(add(round, 32), mload(round))
+        }
+    }
+}
+
+/// Reports 8 decimals and answers every round with a well-formed round one byte short of five words.
+contract AlmostRounds {
+    function decimals() external pure returns (uint8) {
+        return 8;
+    }
+
+    fallback() external {
+        assembly {
+            let id := calldataload(4)
+            mstore(0, id)
+            mstore(32, 1)
+            mstore(64, 1)
+            mstore(96, 1)
+            mstore(128, id)
+            return(0, 159)
+        }
+    }
+}
+
+/// Has one round and refuses every other id, as a proxy can past a phase's latest round.
+contract OneRound {
+    uint80 private immutable id;
+    int256 private immutable answer;
+    uint256 private immutable at;
+
+    constructor(uint80 id_, int256 answer_, uint256 at_) {
+        id = id_;
+        answer = answer_;
+        at = at_;
+    }
+
+    function decimals() external pure returns (uint8) {
+        return 8;
+    }
+
+    function getRoundData(uint80 roundId) external view returns (uint80, int256, uint256, uint256, uint80) {
+        require(roundId == id, "No data present");
+        return (id, answer, at, at, id);
+    }
+}
+
+/// Returns each field of a round as set, so startedAt and answeredInRound can differ from updatedAt and the id.
+contract FullRounds {
+    struct Round {
+        uint80 id;
+        int256 answer;
+        uint256 startedAt;
+        uint256 updatedAt;
+        uint80 answeredInRound;
+    }
+
+    mapping(uint80 => Round) private rounds;
+
+    function decimals() external pure returns (uint8) {
+        return 8;
+    }
+
+    function setRound(uint80 roundId, Round calldata round) external {
+        rounds[roundId] = round;
+    }
+
+    function getRoundData(uint80 roundId) external view returns (uint80, int256, uint256, uint256, uint80) {
+        Round memory r = rounds[roundId];
+        return (r.id, r.answer, r.startedAt, r.updatedAt, r.answeredInRound);
     }
 }
 
@@ -164,7 +265,16 @@ contract StockSettlementLogTest {
     function recordVerbatim(Entry memory e, int256 answer) private {
         vm.expectEmit(true, true, true, true, address(log));
         emit Recorded(
-            e.outcome, e.symbol, e.feed, e.strike, feed.decimals(), e.priceTime, e.side, e.roundId, answer, e.verdict
+            e.outcome,
+            e.symbol,
+            e.feed,
+            e.strike,
+            IChainlinkFeed(e.feed).decimals(),
+            e.priceTime,
+            e.side,
+            e.roundId,
+            answer,
+            e.verdict
         );
         submit(e);
         require(log.recordedAt(e.outcome) == block.timestamp, "recorded at the block's time");
@@ -422,11 +532,88 @@ contract StockSettlementLogTest {
         recordVerbatim(e, ANSWER);
     }
 
+    function testTickerRuleAtItsEdges() public {
+        Entry memory e = entry();
+        bytes32[11] memory bad = [
+            bytes32("@NVDA"),
+            bytes32("[NVDA"),
+            bytes32("NV@A"),
+            bytes32("NV[A"),
+            bytes32("NV/A"),
+            bytes32("NV:A"),
+            bytes32("NV-A"),
+            bytes32("Nvda"),
+            bytes32("ABCDEFGHIJKLMNOPQRSTUVWXYZ01234a"),
+            bytes32(abi.encodePacked(bytes2("NV"), bytes1(0), bytes1("D"))),
+            bytes32("NVDA") | bytes32(uint256(1))
+        ];
+        for (uint256 i; i < bad.length; ++i) {
+            e.symbol = bad[i];
+            refuse(e, StockSettlementLog.InvalidSymbol.selector);
+        }
+        bytes32[3] memory good = [bytes32("Z"), bytes32("Z9.0"), bytes32("AZ09")];
+        for (uint256 i; i < good.length; ++i) {
+            e.outcome = uint64(100 + i);
+            e.symbol = good[i];
+            recordVerbatim(e, ANSWER);
+        }
+    }
+
+    function testDecimalsMustBeOneWordThatFitsAUint8() public {
+        Entry memory e = entry();
+        e.feed = address(new RevertsWithAWord());
+        refuse(e, StockSettlementLog.InvalidFeed.selector);
+        e.feed = address(new LongDecimals());
+        refuse(e, StockSettlementLog.InvalidFeed.selector);
+        feed.setDecimals(255);
+        e.feed = address(feed);
+        recordVerbatim(e, ANSWER);
+    }
+
+    function testRejectsRoundIdsBelowTheFirstPhase() public {
+        Entry memory e = entry();
+        uint80[2] memory ids = [uint80(1 << 63) | 3141, uint80(type(uint64).max)];
+        for (uint256 i; i < ids.length; ++i) {
+            e.roundId = ids[i];
+            feed.setRound(ids[i], ANSWER, PRICE_TIME - 1);
+            refuse(e, StockSettlementLog.InvalidRound.selector);
+        }
+    }
+
+    function testRoundReadsThatFailOrFallShortAreNotRounds() public {
+        Entry memory e = entry();
+        e.feed = address(new RevertsWithARound());
+        refuse(e, StockSettlementLog.InvalidRound.selector);
+        e.feed = address(new AlmostRounds());
+        refuse(e, StockSettlementLog.InvalidRound.selector);
+    }
+
+    function testLatestRoundIsInEffectWhenTheNextReadReverts() public {
+        Entry memory e = entry();
+        e.feed = address(new OneRound(ROUND, ANSWER, PRICE_TIME - 122));
+        recordVerbatim(e, ANSWER);
+    }
+
+    function testReadsTheRoundsIdAndUpdatedAt() public {
+        FullRounds full = new FullRounds();
+        Entry memory e = entry();
+        e.feed = address(full);
+        // Started before the price time but written after it: not in effect.
+        full.setRound(ROUND, FullRounds.Round(ROUND, ANSWER, PRICE_TIME - 10, PRICE_TIME + 5, ROUND));
+        refuse(e, StockSettlementLog.RoundNotInEffect.selector);
+        // Written before it, with a stale answeredInRound; the next round started before it and was written after.
+        full.setRound(ROUND, FullRounds.Round(ROUND, ANSWER, PRICE_TIME - 130, PRICE_TIME - 122, ROUND - 1));
+        full.setRound(
+            ROUND + 1, FullRounds.Round(ROUND + 1, 124_92966740, PRICE_TIME - 1, PRICE_TIME + 1348, ROUND + 1)
+        );
+        recordVerbatim(e, ANSWER);
+    }
+
     function testRejectsTheLastPossibleRoundId() public {
         Entry memory e = entry();
         e.roundId = type(uint80).max;
         feed.setRound(type(uint80).max, ANSWER, PRICE_TIME - 1);
-        vm.expectRevert();
+        vm.expectRevert(abi.encodeWithSignature("Panic(uint256)", 0x11));
         submit(e);
     }
 
